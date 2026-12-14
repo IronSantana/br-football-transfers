@@ -1,0 +1,33 @@
+{
+  "get": "transfers",
+  "parameters": { "team": "1001" },
+  "errors": [],
+  "results": 3,
+  "paging": { "current": 1, "total": 1 },
+  "response": [
+    {
+      "player": { "id": 501, "name": "Test Player A" },
+      "update": "2026-12-10T08:00:00+00:00",
+      "transfers": [
+        { "date": "2026-12-05", "type": "€ 2.5M", "teams": { "in": { "id": 1001, "name": "Club One", "logo": "https://example.test/1001.png" }, "out": { "id": 2002, "name": "Club Two", "logo": null } } },
+        { "date": "2023-01-10", "type": "Free", "teams": { "in": { "id": 2002, "name": "Club Two", "logo": null }, "out": { "id": 3003, "name": "Club Three", "logo": null } } }
+      ]
+    },
+    {
+      "player": { "id": 502, "name": "Test Player B" },
+      "update": "2026-12-11T08:00:00+00:00",
+      "transfers": [
+        { "date": "2026-07-01", "type": "Loan", "teams": { "in": { "id": 4004, "name": "Club Four", "logo": null }, "out": { "id": 1001, "name": "Club One", "logo": null } } },
+        { "date": "2026-08-01", "type": "N/A", "teams": { "in": { "id": 1001, "name": "Club One", "logo": null }, "out": { "id": 1001, "name": "Club One", "logo": null } } },
+        { "date": null, "type": "Free", "teams": { "in": { "id": 1001, "name": "Club One", "logo": null }, "out": null } }
+      ]
+    },
+    {
+      "player": { "id": 503, "name": "Test Player C" },
+      "update": "2026-12-12T08:00:00+00:00",
+      "transfers": [
+        { "date": "2026-02-15", "type": "N/A" }
+      ]
+    }
+  ]
+}
