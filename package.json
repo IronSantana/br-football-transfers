@@ -10,6 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "db:migrate": "node --env-file-if-exists=.env.local --import tsx src/main/cli/migrate.ts",
+    "collect": "node --env-file-if-exists=.env.local --import tsx src/main/cli/collect.ts",
     "test:integration": "vitest run -c vitest.integration.config.mts"
   },
   "dependencies": {
