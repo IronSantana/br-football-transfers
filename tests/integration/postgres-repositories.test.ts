@@ -1,0 +1,100 @@
+/**
+ * Runs against a real PostgreSQL. Set TEST_DATABASE_URL to a database that can be wiped.
+ * Skipped when it is not set.
+ */
+import path from "node:path";
+import type { Pool } from "pg";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { PgClubRepository } from "@/modules/clubs/infrastructure/pg-club-repository";
+import { PgCollectorRunRepository } from "@/modules/collection/infrastructure/pg-collector-run-repository";
+import { PgTransferRepository } from "@/modules/transfers/infrastructure/pg-transfer-repository";
+import { migrate } from "@/shared/infrastructure/postgres/migrate";
+import { createPool } from "@/shared/infrastructure/postgres/pool";
+import { club, transfer } from "../support/in-memory";
+
+const url = process.env.TEST_DATABASE_URL;
+
+describe.skipIf(!url)("PostgreSQL repositories", () => {
+  let pool: Pool;
+  let clubs: PgClubRepository;
+  let transfers: PgTransferRepository;
+  let runs: PgCollectorRunRepository;
+
+  beforeAll(async () => {
+    pool = createPool(url!);
+    await pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+    await migrate(pool, path.join(process.cwd(), "db", "migrations"));
+    clubs = new PgClubRepository(pool);
+    transfers = new PgTransferRepository(pool);
+    runs = new PgCollectorRunRepository(pool);
+  });
+
+  beforeEach(async () => {
+    await pool.query("TRUNCATE transfers, club_external_ids, clubs, collector_runs RESTART IDENTITY CASCADE");
+    await clubs.replaceAll([club("santos", "A"), club("vasco", "A"), club("remo", "B")], 2027);
+    await clubs.setExternalId("santos", "fake", 10, "santos.png");
+    await clubs.setExternalId("vasco", "fake", 20, null);
+  });
+
+  afterAll(async () => {
+    await pool?.end();
+  });
+
+  it("applies migrations only once", async () => {
+    expect(await migrate(pool, path.join(process.cwd(), "db", "migrations"))).toEqual([]);
+  });
+
+  it("lists clubs with their external id, least recently collected first", async () => {
+    await clubs.markCollected("santos");
+    const list = await clubs.listForCollection("fake");
+    expect(list.map((c) => [c.club.slug, c.externalId])).toEqual([
+      ["remo", null],
+      ["vasco", 20],
+      ["santos", 10],
+    ]);
+  });
+
+  it("removes clubs that left the list", async () => {
+    await clubs.replaceAll([club("santos")], 2027);
+    expect((await clubs.listForCollection("fake")).map((c) => c.club.slug)).toEqual(["santos"]);
+  });
+
+  it("stores a move once, even with an unknown side", async () => {
+    const move = transfer({ from: { externalId: null, name: "Free agent", logoUrl: null } });
+    expect(await transfers.upsertMany([move])).toBe(1);
+    expect(await transfers.upsertMany([move, { ...move, playerName: "Renamed" }])).toBe(0);
+  });
+
+  it("resolves tracked clubs in the read model", async () => {
+    await transfers.upsertMany([
+      transfer({ playerExternalId: 1, date: "2026-12-02", from: { externalId: 20, name: "Vasco DA Gama", logoUrl: null }, to: { externalId: 10, name: "Santos", logoUrl: null } }),
+      transfer({ playerExternalId: 2, date: "2026-12-01", from: { externalId: 10, name: "Santos", logoUrl: null }, to: { externalId: 99, name: "Al Hilal", logoUrl: "h.png" } }),
+    ]);
+
+    const santos = await transfers.findByClub("santos");
+    expect(santos.map((t) => [t.playerName, t.from.clubSlug, t.to.clubSlug])).toEqual([
+      ["Player", "vasco", "santos"],
+      ["Player", "santos", null],
+    ]);
+    expect(santos[0].from.name).toBe("vasco");
+    expect(santos[0].to.logoUrl).toBe("santos.png");
+    expect(santos[1].to).toEqual({ name: "Al Hilal", logoUrl: "h.png", clubSlug: null });
+
+    expect((await transfers.findLatest({ limit: 10, division: "B" }))).toEqual([]);
+    expect((await transfers.findLatest({ limit: 1 })).map((t) => t.date)).toEqual(["2026-12-02"]);
+
+    const counts = await transfers.countByClub("A");
+    expect(counts.find((c) => c.slug === "santos")).toMatchObject({ arrivals: 1, departures: 1 });
+    expect(counts.find((c) => c.slug === "vasco")).toMatchObject({ arrivals: 0, departures: 1 });
+  });
+
+  it("reports the end of the last successful run", async () => {
+    expect(await runs.lastSuccessfulAt()).toBeNull();
+    const id = await runs.start("fake");
+    await runs.finish(id, { status: "failed", requestsUsed: 0, newTransfers: 0, message: "x" });
+    expect(await runs.lastSuccessfulAt()).toBeNull();
+    const ok = await runs.start("fake");
+    await runs.finish(ok, { status: "ok", requestsUsed: 3, newTransfers: 2, message: null });
+    expect(await runs.lastSuccessfulAt()).toBeInstanceOf(Date);
+  });
+});
