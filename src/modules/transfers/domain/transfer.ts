@@ -1,0 +1,30 @@
+export type TransferKind = "fee" | "free" | "loan" | "loan_return" | "unknown";
+
+/** A club as a data source names it. It may or may not be a tracked club. */
+export interface TeamRef {
+  externalId: number | null;
+  name: string | null;
+  logoUrl: string | null;
+}
+
+/** One player move, as reported by a data source. */
+export interface Transfer {
+  source: string;
+  playerExternalId: number;
+  playerName: string;
+  /** ISO date, YYYY-MM-DD. */
+  date: string;
+  kind: TransferKind;
+  /** Raw fee label from the source, e.g. "€ 2.5M", when kind is "fee". */
+  feeText: string | null;
+  from: TeamRef;
+  to: TeamRef;
+}
+
+/** A move between two different clubs, with at least one side known. */
+export function isMeaningfulTransfer(t: Pick<Transfer, "from" | "to">): boolean {
+  const fromId = t.from.externalId;
+  const toId = t.to.externalId;
+  if (fromId === null && toId === null) return false;
+  return fromId !== toId;
+}

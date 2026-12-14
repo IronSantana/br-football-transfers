@@ -1,0 +1,36 @@
+import type { Division } from "@/modules/clubs/domain/club";
+import type { Transfer, TransferKind } from "@/modules/transfers/domain/transfer";
+
+/** A side of a move, resolved against the tracked clubs when possible. */
+export interface TransferSide {
+  name: string | null;
+  logoUrl: string | null;
+  /** Slug of the tracked club, or null for clubs the site does not track. */
+  clubSlug: string | null;
+}
+
+/** Read model used by the pages. */
+export interface TransferListItem {
+  id: string;
+  playerName: string;
+  date: string;
+  kind: TransferKind;
+  feeText: string | null;
+  from: TransferSide;
+  to: TransferSide;
+}
+
+export interface ClubTransferCounts {
+  slug: string;
+  logoUrl: string | null;
+  arrivals: number;
+  departures: number;
+}
+
+export interface TransferRepository {
+  /** Inserts new moves and refreshes known ones. Returns how many were new. */
+  upsertMany(transfers: Transfer[]): Promise<number>;
+  findLatest(options: { limit: number; division?: Division }): Promise<TransferListItem[]>;
+  findByClub(slug: string): Promise<TransferListItem[]>;
+  countByClub(division: Division): Promise<ClubTransferCounts[]>;
+}
