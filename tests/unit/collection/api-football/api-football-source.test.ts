@@ -26,11 +26,14 @@ describe("ApiFootballSource", () => {
     expect(await source.findTeam(club("santos"))).toEqual({ externalId: 128, logoUrl: "l.png" });
   });
 
-  it("uses a pinned id without calling the API", async () => {
+  it("uses a pinned id and its crest without calling the API", async () => {
     const client = clientReturning([]);
     const source = new ApiFootballSource(client, hints, 10, silentLogger);
 
-    expect(await source.findTeam(club("pinned"))).toEqual({ externalId: 42, logoUrl: null });
+    expect(await source.findTeam(club("pinned"))).toEqual({
+      externalId: 42,
+      logoUrl: "https://media.api-sports.io/football/teams/42.png",
+    });
     expect(source.requestsUsed).toBe(0);
   });
 

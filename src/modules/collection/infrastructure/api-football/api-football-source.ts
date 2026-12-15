@@ -3,7 +3,7 @@ import type { Club } from "@/modules/clubs/domain/club";
 import type { Logger } from "@/shared/application/logger";
 import type { Transfer } from "@/modules/transfers/domain/transfer";
 import type { ApiFootballClient } from "./client";
-import { SOURCE_ID, pickTeam, toTransfers } from "./mapper";
+import { SOURCE_ID, pickTeam, teamLogoUrl, toTransfers } from "./mapper";
 import type { PlayerFix } from "./player-fixes";
 import type { TeamHint } from "./team-hints";
 
@@ -31,7 +31,7 @@ export class ApiFootballSource implements TransferSource {
   async findTeam(club: Club): Promise<ExternalTeam | null> {
     const hint = this.hints[club.slug];
     if (!hint) return null;
-    if (hint.id) return { externalId: hint.id, logoUrl: null };
+    if (hint.id) return { externalId: hint.id, logoUrl: teamLogoUrl(hint.id) };
     const results = (await this.client.searchTeams(hint.search)).map((r) => r.team);
     const team = pickTeam(results, hint.names);
     if (!team) {
