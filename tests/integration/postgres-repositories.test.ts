@@ -65,6 +65,15 @@ describe.skipIf(!url)("PostgreSQL repositories", () => {
     expect(await transfers.upsertMany([move, { ...move, playerName: "Renamed" }])).toBe(0);
   });
 
+  it("keeps a player's Transfermarkt id and updates it on the next run", async () => {
+    const move = transfer({ from: { externalId: 10, name: "Santos", logoUrl: null } });
+    await transfers.upsertMany([move]);
+    expect((await transfers.findByClub("santos", "2026-01-01"))[0].playerTransfermarktId).toBeNull();
+
+    await transfers.upsertMany([{ ...move, playerTransfermarktId: 363173 }]);
+    expect((await transfers.findByClub("santos", "2026-01-01"))[0].playerTransfermarktId).toBe(363173);
+  });
+
   it("resolves tracked clubs in the read model", async () => {
     await transfers.upsertMany([
       transfer({ playerExternalId: 1, date: "2026-12-02", from: { externalId: 20, name: "Vasco DA Gama", logoUrl: null }, to: { externalId: 10, name: "Santos", logoUrl: null } }),

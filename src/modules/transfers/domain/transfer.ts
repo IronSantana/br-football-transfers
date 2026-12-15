@@ -12,6 +12,8 @@ export interface Transfer {
   source: string;
   playerExternalId: number;
   playerName: string;
+  /** Transfermarkt profile id, when known. */
+  playerTransfermarktId: number | null;
   /** ISO date, YYYY-MM-DD. */
   date: string;
   kind: TransferKind;

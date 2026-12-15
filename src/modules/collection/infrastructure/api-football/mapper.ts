@@ -35,6 +35,7 @@ export function toTransfers(items: ApiTransferItem[], since: string): Transfer[]
         source: SOURCE_ID,
         playerExternalId: item.player.id,
         playerName: item.player.name,
+        playerTransfermarktId: null,
         date: t.date.slice(0, 10),
         ...parseTransferType(t.type),
         ...move,
