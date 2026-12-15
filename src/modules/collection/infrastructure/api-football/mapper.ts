@@ -4,6 +4,9 @@ import type { ApiTeam, ApiTeamSide, ApiTransferItem } from "./client";
 
 export const SOURCE_ID = "api-football";
 
+/** API-Football serves every team crest at a fixed address built from the team id. */
+export const teamLogoUrl = (teamId: number) => `https://media.api-sports.io/football/teams/${teamId}.png`;
+
 /** Maps the free-text `type` ("Loan", "Free", "Transfer", "€ 2.5M", "N/A", ...) to a kind. */
 export function parseTransferType(type: string | null): { kind: TransferKind; feeText: string | null } {
   const t = (type ?? "").trim();
