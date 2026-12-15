@@ -13,6 +13,8 @@ describe("parseTransferType", () => {
     ["N/A", "unknown", null],
     [null, "unknown", null],
     ["Back from Loan", "loan_return", null],
+    ["Transfer", "fee", null],
+    ["Permanent Transfer", "fee", null],
   ])("%s -> %s", (input, kind, fee) => {
     expect(parseTransferType(input)).toEqual({ kind, feeText: fee });
   });

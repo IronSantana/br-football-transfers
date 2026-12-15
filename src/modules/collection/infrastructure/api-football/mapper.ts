@@ -4,13 +4,15 @@ import type { ApiTeam, ApiTeamSide, ApiTransferItem } from "./client";
 
 export const SOURCE_ID = "api-football";
 
-/** Maps the free-text `type` ("Loan", "Free", "€ 2.5M", "N/A", ...) to a kind. */
+/** Maps the free-text `type` ("Loan", "Free", "Transfer", "€ 2.5M", "N/A", ...) to a kind. */
 export function parseTransferType(type: string | null): { kind: TransferKind; feeText: string | null } {
   const t = (type ?? "").trim();
   if (!t || /^n\/?a$/i.test(t) || t === "-") return { kind: "unknown", feeText: null };
   if (/back from loan|return from loan|end of loan|loan return/i.test(t)) return { kind: "loan_return", feeText: null };
   if (/loan/i.test(t)) return { kind: "loan", feeText: null };
   if (/free/i.test(t)) return { kind: "free", feeText: null };
+  // "Transfer" is a permanent move with an undisclosed fee.
+  if (/^(permanent )?transfer$/i.test(t)) return { kind: "fee", feeText: null };
   if (/[€$£]|\d/.test(t)) return { kind: "fee", feeText: t };
   return { kind: "unknown", feeText: t };
 }

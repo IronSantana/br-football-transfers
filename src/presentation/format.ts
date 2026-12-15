@@ -11,7 +11,7 @@ export function formatDate(iso: string): string {
 export function kindLabel(kind: TransferKind, feeText: string | null): string {
   switch (kind) {
     case "fee":
-      return feeText ?? "Compra";
+      return feeText ?? "Definitiva";
     case "free":
       return "Sem custo";
     case "loan":
