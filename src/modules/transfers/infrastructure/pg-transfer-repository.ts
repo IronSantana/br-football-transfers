@@ -10,6 +10,7 @@ import type { Transfer, TransferKind } from "@/modules/transfers/domain/transfer
 interface ListRow {
   id: string;
   player_name: string;
+  player_transfermarkt_id: number | null;
   transfer_date: string;
   kind: TransferKind;
   fee_text: string | null;
@@ -23,7 +24,7 @@ interface ListRow {
 
 // Each side is matched to a tracked club through its id at the same source.
 const SELECT_LIST = `
-  SELECT t.id::text, t.player_name, to_char(t.transfer_date, 'YYYY-MM-DD') AS transfer_date,
+  SELECT t.id::text, t.player_name, t.player_transfermarkt_id, to_char(t.transfer_date, 'YYYY-MM-DD') AS transfer_date,
          t.kind, t.fee_text,
          COALESCE(cf.short_name, t.from_name) AS from_name, COALESCE(cf.logo_url, t.from_logo) AS from_logo, cf.slug AS from_slug,
          COALESCE(ct.short_name, t.to_name) AS to_name, COALESCE(ct.logo_url, t.to_logo) AS to_logo, ct.slug AS to_slug
@@ -36,6 +37,7 @@ const SELECT_LIST = `
 const toItem = (r: ListRow): TransferListItem => ({
   id: r.id,
   playerName: r.player_name,
+  playerTransfermarktId: r.player_transfermarkt_id,
   date: r.transfer_date,
   kind: r.kind,
   feeText: r.fee_text,
@@ -50,16 +52,16 @@ export class PgTransferRepository implements TransferRepository {
     let inserted = 0;
     for (const t of transfers) {
       const { rows } = await this.pool.query<{ inserted: boolean }>(
-        `INSERT INTO transfers (source, player_ext_id, player_name, transfer_date, kind, fee_text,
-           from_ext_id, from_name, from_logo, to_ext_id, to_name, to_logo)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+        `INSERT INTO transfers (source, player_ext_id, player_name, player_transfermarkt_id, transfer_date, kind,
+           fee_text, from_ext_id, from_name, from_logo, to_ext_id, to_name, to_logo)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
          ON CONFLICT (source, player_ext_id, transfer_date, from_ext_id, to_ext_id) DO UPDATE SET
-           player_name = EXCLUDED.player_name, kind = EXCLUDED.kind, fee_text = EXCLUDED.fee_text,
+           player_name = EXCLUDED.player_name, player_transfermarkt_id = EXCLUDED.player_transfermarkt_id, kind = EXCLUDED.kind, fee_text = EXCLUDED.fee_text,
            from_name = EXCLUDED.from_name, from_logo = EXCLUDED.from_logo,
            to_name = EXCLUDED.to_name, to_logo = EXCLUDED.to_logo, last_seen_at = now()
          RETURNING (xmax = 0) AS inserted`,
         [
-          t.source, t.playerExternalId, t.playerName, t.date, t.kind, t.feeText,
+          t.source, t.playerExternalId, t.playerName, t.playerTransfermarktId, t.date, t.kind, t.feeText,
           t.from.externalId, t.from.name, t.from.logoUrl, t.to.externalId, t.to.name, t.to.logoUrl,
         ],
       );

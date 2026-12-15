@@ -22,6 +22,7 @@ export function transfer(overrides: Partial<Transfer> = {}): Transfer {
     source: "fake",
     playerExternalId: 1,
     playerName: "Player",
+    playerTransfermarktId: null,
     date: "2026-12-01",
     kind: "free",
     feeText: null,

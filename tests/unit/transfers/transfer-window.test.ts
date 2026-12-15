@@ -9,6 +9,7 @@ import { InMemoryTransferRepository } from "../../support/in-memory";
 const item = (id: string, date: string): TransferListItem => ({
   id,
   playerName: id,
+  playerTransfermarktId: null,
   date,
   kind: "free",
   feeText: null,

@@ -13,6 +13,7 @@ export interface TransferSide {
 export interface TransferListItem {
   id: string;
   playerName: string;
+  playerTransfermarktId: number | null;
   date: string;
   kind: TransferKind;
   feeText: string | null;
