@@ -12,8 +12,10 @@ export interface TeamHint {
 }
 
 export const TEAM_HINTS: Record<string, TeamHint> = {
-  "athletico-pr": { search: "Athletico", names: ["Athletico Paranaense", "Atletico Paranaense", "Athletico-PR"] },
-  "atletico-mg": { search: "Atletico", names: ["Atletico-MG", "Atletico Mineiro"] },
+  // Pinned: the search for "Athletico" only returns youth and women's teams.
+  "athletico-pr": { search: "Athletico", names: ["Athletico Paranaense", "Atletico Paranaense", "Athletico-PR"], id: 134 },
+  // Pinned: 117 "Atletico Mineiro" is a duplicate entry with no crest.
+  "atletico-mg": { search: "Atletico", names: ["Atletico-MG", "Atletico Mineiro"], id: 1062 },
   "bahia": { search: "Bahia", names: ["Bahia", "EC Bahia"] },
   "bragantino": { search: "Bragantino", names: ["RB Bragantino", "Red Bull Bragantino", "Bragantino"] },
   "corinthians": { search: "Corinthians", names: ["Corinthians"] },
@@ -46,10 +48,13 @@ export const TEAM_HINTS: Record<string, TeamHint> = {
   "inter-de-limeira": { search: "Limeira", names: ["Inter De Limeira", "Internacional de Limeira"] },
   "internacional": { search: "Internacional", names: ["Internacional"] },
   "maringa": { search: "Maringa", names: ["Maringa"] },
-  "nautico": { search: "Nautico", names: ["Nautico"] },
-  "operario": { search: "Operario", names: ["Operario-PR", "Operario Ferroviario"] },
+  // Pinned: "Nautico Recife".
+  "nautico": { search: "Nautico", names: ["Nautico"], id: 755 },
+  // Pinned: "Operario-PR"; 2217 "Operario Ferroviario" is another club's crest.
+  "operario": { search: "Operario", names: ["Operario-PR", "Operario Ferroviario"], id: 1223 },
   "remo": { search: "Remo", names: ["Remo"] },
-  "santa-cruz": { search: "Santa Cruz", names: ["Santa Cruz"] },
+  // Pinned: 753 and 13974 are both "Santa Cruz" with the same crest; 753 is the long-standing entry.
+  "santa-cruz": { search: "Santa Cruz", names: ["Santa Cruz"], id: 753 },
   "sao-bernardo": { search: "Sao Bernardo", names: ["Sao Bernardo", "Sao Bernardo FC"] },
   "sport": { search: "Sport Recife", names: ["Sport Recife"] },
 };
