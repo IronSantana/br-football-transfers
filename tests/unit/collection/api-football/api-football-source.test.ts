@@ -79,4 +79,21 @@ describe("ApiFootballSource", () => {
     const names = (await source.fetchTeamTransfers(1, "2026-01-01")).map((t) => t.playerName);
     expect(names).toEqual(["Lorran", "Someone"]);
   });
+
+  it("sets the Transfermarkt id from a fix", async () => {
+    const client = clientReturning([
+      {
+        player: { id: 70297, name: "Carlinhos" },
+        update: null,
+        transfers: [
+          { date: "2026-10-01", type: "Free", teams: { in: { id: 2, name: "B", logo: null }, out: { id: 1, name: "A", logo: null } } },
+        ],
+      },
+    ]);
+    const fixes = { 70297: { transfermarktId: 363173, reason: "common name" } };
+    const source = new ApiFootballSource(client, hints, 10, silentLogger, fixes);
+
+    const [move] = await source.fetchTeamTransfers(1, "2026-01-01");
+    expect(move).toMatchObject({ playerName: "Carlinhos", playerTransfermarktId: 363173 });
+  });
 });

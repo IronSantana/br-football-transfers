@@ -5,7 +5,7 @@ import { RunCollector } from "@/modules/collection/application/use-cases/run-col
 import { SyncClubs } from "@/modules/clubs/application/use-cases/sync-clubs";
 import { ApiFootballSource } from "@/modules/collection/infrastructure/api-football/api-football-source";
 import { ApiFootballClient } from "@/modules/collection/infrastructure/api-football/client";
-import { PLAYER_NAME_FIXES } from "@/modules/collection/infrastructure/api-football/player-name-fixes";
+import { PLAYER_FIXES } from "@/modules/collection/infrastructure/api-football/player-fixes";
 import { TEAM_HINTS } from "@/modules/collection/infrastructure/api-football/team-hints";
 import { consoleLogger } from "@/shared/infrastructure/logging/console-logger";
 import { PgClubRepository } from "@/modules/clubs/infrastructure/pg-club-repository";
@@ -24,7 +24,7 @@ export function createCollector(pool: Pool, config: CollectorConfig): RunCollect
   const transfers = new PgTransferRepository(pool);
   const runs = new PgCollectorRunRepository(pool);
   const client = new ApiFootballClient({ apiKey: config.apiKey, baseUrl: config.apiBaseUrl });
-  const source = new ApiFootballSource(client, TEAM_HINTS, config.maxRequests, consoleLogger, PLAYER_NAME_FIXES);
+  const source = new ApiFootballSource(client, TEAM_HINTS, config.maxRequests, consoleLogger, PLAYER_FIXES);
 
   return new RunCollector(
     new SyncClubs(clubs),
