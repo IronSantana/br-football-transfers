@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ApiFootballSource } from "@/modules/collection/infrastructure/api-football/api-football-source";
 import { ApiFootballClient } from "@/modules/collection/infrastructure/api-football/client";
-import { club } from "../../../support/in-memory";
+import { club, silentLogger } from "../../../support/in-memory";
 
 function clientReturning(response: unknown[], remaining = "50") {
   return new ApiFootballClient({
@@ -21,30 +21,45 @@ describe("ApiFootballSource", () => {
 
   it("finds a team through its hint", async () => {
     const client = clientReturning([{ team: { id: 128, name: "Santos", country: "Brazil", logo: "l.png" } }]);
-    const source = new ApiFootballSource(client, hints, 10);
+    const source = new ApiFootballSource(client, hints, 10, silentLogger);
 
     expect(await source.findTeam(club("santos"))).toEqual({ externalId: 128, logoUrl: "l.png" });
   });
 
   it("uses a pinned id without calling the API", async () => {
     const client = clientReturning([]);
-    const source = new ApiFootballSource(client, hints, 10);
+    const source = new ApiFootballSource(client, hints, 10, silentLogger);
 
     expect(await source.findTeam(club("pinned"))).toEqual({ externalId: 42, logoUrl: null });
     expect(source.requestsUsed).toBe(0);
   });
 
+  it("logs the Brazilian candidates when no single team matches", async () => {
+    const warnings: string[] = [];
+    const client = clientReturning([
+      { team: { id: 1, name: "Santos", country: "Brazil", logo: null } },
+      { team: { id: 2, name: "Santos", country: "Brazil", logo: null } },
+      { team: { id: 3, name: "Santos Laguna", country: "Mexico", logo: null } },
+    ]);
+    const source = new ApiFootballSource(client, hints, 10, { info: () => {}, warn: (m) => warnings.push(m) });
+
+    expect(await source.findTeam(club("santos"))).toBeNull();
+    expect(warnings).toEqual([
+      'no single API-Football match for santos (search "Santos"); Brazilian results: 1 Santos, 2 Santos',
+    ]);
+  });
+
   it("returns null for a club with no hint", async () => {
-    const source = new ApiFootballSource(clientReturning([]), hints, 10);
+    const source = new ApiFootballSource(clientReturning([]), hints, 10, silentLogger);
     expect(await source.findTeam(club("unknown"))).toBeNull();
   });
 
   it("has no capacity at its own limit or when the API reports none left", async () => {
-    const limited = new ApiFootballSource(clientReturning([]), hints, 1);
+    const limited = new ApiFootballSource(clientReturning([]), hints, 1, silentLogger);
     await limited.fetchTeamTransfers(1, "2026-01-01");
     expect(limited.hasCapacity()).toBe(false);
 
-    const exhausted = new ApiFootballSource(clientReturning([], "0"), hints, 100);
+    const exhausted = new ApiFootballSource(clientReturning([], "0"), hints, 100, silentLogger);
     await exhausted.fetchTeamTransfers(1, "2026-01-01");
     expect(exhausted.hasCapacity()).toBe(false);
   });
