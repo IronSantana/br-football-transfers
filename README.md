@@ -184,6 +184,8 @@ npm run dev                  # http://localhost:3000
 
 Each season, after promotions and relegations, update `src/modules/clubs/domain/season-clubs.ts` and the search hints in `src/modules/collection/infrastructure/api-football/team-hints.ts`.
 
+When API-Football has the wrong name for a player, check the real name in another source and add an entry, with the reason, to `src/modules/collection/infrastructure/api-football/player-name-fixes.ts`. The next collector run writes the fixed name.
+
 ## Data sources and credits
 
 | Source | Used? | Why |
