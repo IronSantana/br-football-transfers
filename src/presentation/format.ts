@@ -31,6 +31,12 @@ export function formatDateTime(date: Date): string {
   }).format(date);
 }
 
-export function transfermarktSearchUrl(playerName: string): string {
-  return `https://www.transfermarkt.com.br/schnellsuche/ergebnis/schnellsuche?query=${encodeURIComponent(playerName)}`;
+/**
+ * Web search for the player's Transfermarkt profile. Adding the clubs tells apart
+ * players with the same name, which Transfermarkt's own search cannot do.
+ */
+export function playerProfileSearchUrl(playerName: string, clubNames: (string | null)[]): string {
+  const clubs = clubNames.filter((name): name is string => Boolean(name));
+  const query = [`site:transfermarkt.com.br "${playerName}"`, ...clubs].join(" ");
+  return `https://www.google.com/search?q=${encodeURIComponent(query)}`;
 }

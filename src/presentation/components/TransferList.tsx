@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { TransferListItem, TransferSide } from "@/modules/transfers/application/ports/transfer-repository";
-import { formatDate, kindLabel, transfermarktSearchUrl } from "../format";
+import { formatDate, kindLabel, playerProfileSearchUrl } from "../format";
 import { clubPath } from "../routes";
 import { ClubBadge } from "./ClubBadge";
 
@@ -39,7 +39,7 @@ export function TransferList({ rows, empty }: { rows: TransferListItem[]; empty:
         <li key={t.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
           <div className="min-w-0 flex-1">
             <a
-              href={transfermarktSearchUrl(t.playerName)}
+              href={playerProfileSearchUrl(t.playerName, [t.from.name, t.to.name])}
               target="_blank"
               rel="noopener noreferrer"
               className="font-semibold hover:underline"
