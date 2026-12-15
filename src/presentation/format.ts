@@ -40,3 +40,15 @@ export function playerProfileSearchUrl(playerName: string, clubNames: (string | 
   const query = [`site:transfermarkt.com.br "${playerName}"`, ...clubs].join(" ");
   return `https://www.google.com/search?q=${encodeURIComponent(query)}`;
 }
+
+const slugify = (s: string) =>
+  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/** The player's Transfermarkt profile when its id is known, else a search for it. */
+export function playerProfileUrl(
+  player: { playerName: string; playerTransfermarktId: number | null },
+  clubNames: (string | null)[],
+): string {
+  if (player.playerTransfermarktId === null) return playerProfileSearchUrl(player.playerName, clubNames);
+  return `https://www.transfermarkt.com.br/${slugify(player.playerName) || "-"}/profil/spieler/${player.playerTransfermarktId}`;
+}
