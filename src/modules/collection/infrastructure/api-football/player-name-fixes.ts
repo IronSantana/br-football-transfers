@@ -10,4 +10,9 @@ export interface PlayerNameFix {
   reason: string;
 }
 
-export const PLAYER_NAME_FIXES: Record<number, PlayerNameFix> = {};
+export const PLAYER_NAME_FIXES: Record<number, PlayerNameFix> = {
+  453423: {
+    name: "Lorran",
+    reason: "API-Football lists him as Arafat Al Haj; the Flamengo to Sharjah move on 2026-09-17 is Lorran's.",
+  },
+};
