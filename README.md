@@ -184,7 +184,10 @@ npm run dev                  # http://localhost:3000
 
 Each season, after promotions and relegations, update `src/modules/clubs/domain/season-clubs.ts` and the search hints in `src/modules/collection/infrastructure/api-football/team-hints.ts`.
 
-When API-Football has the wrong name for a player, check the real name in another source and add an entry, with the reason, to `src/modules/collection/infrastructure/api-football/player-fixes.ts`. The next collector run writes the fixed name.
+Manual fixes for players live in `src/modules/collection/infrastructure/api-football/player-fixes.ts`, keyed by the API-Football player id, each with a reason. The next collector run applies them.
+
+- **Wrong name:** check the real name in another source and set `name`.
+- **Wrong Transfermarkt link:** the player link searches transfermarkt.com.br for the name and both clubs. When that still finds the wrong player, set `transfermarktId` to the number at the end of the right profile URL (`/profil/spieler/<id>`).
 
 ## Data sources and credits
 
