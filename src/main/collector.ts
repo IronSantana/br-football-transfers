@@ -23,7 +23,7 @@ export function createCollector(pool: Pool, config: CollectorConfig): RunCollect
   const transfers = new PgTransferRepository(pool);
   const runs = new PgCollectorRunRepository(pool);
   const client = new ApiFootballClient({ apiKey: config.apiKey, baseUrl: config.apiBaseUrl });
-  const source = new ApiFootballSource(client, TEAM_HINTS, config.maxRequests);
+  const source = new ApiFootballSource(client, TEAM_HINTS, config.maxRequests, consoleLogger);
 
   return new RunCollector(
     new SyncClubs(clubs),
