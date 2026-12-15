@@ -63,4 +63,20 @@ describe("ApiFootballSource", () => {
     await exhausted.fetchTeamTransfers(1, "2026-01-01");
     expect(exhausted.hasCapacity()).toBe(false);
   });
+
+  it("replaces a player name that has a fix", async () => {
+    const item = (id: number, name: string) => ({
+      player: { id, name },
+      update: null,
+      transfers: [
+        { date: "2026-10-01", type: "Free", teams: { in: { id: 2, name: "B", logo: null }, out: { id: 1, name: "A", logo: null } } },
+      ],
+    });
+    const client = clientReturning([item(453423, "Arafat Al Haj"), item(7, "Someone")]);
+    const fixes = { 453423: { name: "Lorran", reason: "wrong name in the API" } };
+    const source = new ApiFootballSource(client, hints, 10, silentLogger, fixes);
+
+    const names = (await source.fetchTeamTransfers(1, "2026-01-01")).map((t) => t.playerName);
+    expect(names).toEqual(["Lorran", "Someone"]);
+  });
 });

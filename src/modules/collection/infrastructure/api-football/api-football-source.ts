@@ -4,6 +4,7 @@ import type { Logger } from "@/shared/application/logger";
 import type { Transfer } from "@/modules/transfers/domain/transfer";
 import type { ApiFootballClient } from "./client";
 import { SOURCE_ID, pickTeam, toTransfers } from "./mapper";
+import type { PlayerNameFix } from "./player-name-fixes";
 import type { TeamHint } from "./team-hints";
 
 /** TransferSource backed by API-Football, limited to `maxRequests` per process. */
@@ -15,6 +16,7 @@ export class ApiFootballSource implements TransferSource {
     private readonly hints: Record<string, TeamHint>,
     private readonly maxRequests: number,
     private readonly logger: Logger,
+    private readonly nameFixes: Record<number, PlayerNameFix> = {},
   ) {}
 
   get requestsUsed(): number {
@@ -47,6 +49,10 @@ export class ApiFootballSource implements TransferSource {
   }
 
   async fetchTeamTransfers(externalTeamId: number, since: string): Promise<Transfer[]> {
-    return toTransfers(await this.client.transfersByTeam(externalTeamId), since);
+    const transfers = toTransfers(await this.client.transfersByTeam(externalTeamId), since);
+    return transfers.map((t) => {
+      const fix = this.nameFixes[t.playerExternalId];
+      return fix ? { ...t, playerName: fix.name } : t;
+    });
   }
 }
