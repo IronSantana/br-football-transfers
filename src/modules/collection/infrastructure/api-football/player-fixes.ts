@@ -19,4 +19,8 @@ export const PLAYER_FIXES: Record<number, PlayerFix> = {
     name: "Lorran",
     reason: "API-Football lists him as Arafat Al Haj; the Flamengo to Sharjah move on 2026-09-17 is Lorran's.",
   },
+  70297: {
+    transfermarktId: 363173,
+    reason: "Many players are called Carlinhos; this is the Flamengo one.",
+  },
 };
