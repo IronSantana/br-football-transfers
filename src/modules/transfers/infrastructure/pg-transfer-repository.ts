@@ -68,29 +68,30 @@ export class PgTransferRepository implements TransferRepository {
     return inserted;
   }
 
-  async findLatest({ limit, division }: { limit: number; division?: Division }): Promise<TransferListItem[]> {
+  async findLatest({ limit, since, division }: { limit: number; since: string; division?: Division }): Promise<TransferListItem[]> {
     const { rows } = await this.pool.query<ListRow>(
       `${SELECT_LIST}
        WHERE (ct.slug IS NOT NULL OR cf.slug IS NOT NULL)
          AND ($2::char IS NULL OR ct.division = $2 OR cf.division = $2)
+         AND t.transfer_date >= $3::date
        ORDER BY t.transfer_date DESC, t.first_seen_at DESC, t.id DESC
        LIMIT $1`,
-      [limit, division ?? null],
+      [limit, division ?? null, since],
     );
     return rows.map(toItem);
   }
 
-  async findByClub(slug: string): Promise<TransferListItem[]> {
+  async findByClub(slug: string, since: string): Promise<TransferListItem[]> {
     const { rows } = await this.pool.query<ListRow>(
       `${SELECT_LIST}
-       WHERE ct.slug = $1 OR cf.slug = $1
+       WHERE (ct.slug = $1 OR cf.slug = $1) AND t.transfer_date >= $2::date
        ORDER BY t.transfer_date DESC, t.first_seen_at DESC, t.id DESC`,
-      [slug],
+      [slug, since],
     );
     return rows.map(toItem);
   }
 
-  async countByClub(division: Division): Promise<ClubTransferCounts[]> {
+  async countByClub(division: Division, since: string): Promise<ClubTransferCounts[]> {
     const { rows } = await this.pool.query<{ slug: string; logo_url: string | null; arrivals: number; departures: number }>(
       `SELECT c.slug, c.logo_url,
               count(*) FILTER (WHERE t.to_ext_id = e.external_id)::int AS arrivals,
@@ -98,9 +99,10 @@ export class PgTransferRepository implements TransferRepository {
        FROM clubs c
        LEFT JOIN club_external_ids e ON e.club_slug = c.slug
        LEFT JOIN transfers t ON t.source = e.source AND (t.to_ext_id = e.external_id OR t.from_ext_id = e.external_id)
+         AND t.transfer_date >= $2::date
        WHERE c.division = $1
        GROUP BY c.slug, c.logo_url`,
-      [division],
+      [division, since],
     );
     return rows.map((r) => ({ slug: r.slug, logoUrl: r.logo_url, arrivals: r.arrivals, departures: r.departures }));
   }

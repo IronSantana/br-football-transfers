@@ -71,7 +71,7 @@ describe.skipIf(!url)("PostgreSQL repositories", () => {
       transfer({ playerExternalId: 2, date: "2026-12-01", from: { externalId: 10, name: "Santos", logoUrl: null }, to: { externalId: 99, name: "Al Hilal", logoUrl: "h.png" } }),
     ]);
 
-    const santos = await transfers.findByClub("santos");
+    const santos = await transfers.findByClub("santos", "2026-01-01");
     expect(santos.map((t) => [t.playerName, t.from.clubSlug, t.to.clubSlug])).toEqual([
       ["Player", "vasco", "santos"],
       ["Player", "santos", null],
@@ -80,12 +80,24 @@ describe.skipIf(!url)("PostgreSQL repositories", () => {
     expect(santos[0].to.logoUrl).toBe("santos.png");
     expect(santos[1].to).toEqual({ name: "Al Hilal", logoUrl: "h.png", clubSlug: null });
 
-    expect((await transfers.findLatest({ limit: 10, division: "B" }))).toEqual([]);
-    expect((await transfers.findLatest({ limit: 1 })).map((t) => t.date)).toEqual(["2026-12-02"]);
+    expect(await transfers.findLatest({ limit: 10, since: "2026-01-01", division: "B" })).toEqual([]);
+    expect((await transfers.findLatest({ limit: 1, since: "2026-01-01" })).map((t) => t.date)).toEqual(["2026-12-02"]);
 
-    const counts = await transfers.countByClub("A");
+    const counts = await transfers.countByClub("A", "2026-01-01");
     expect(counts.find((c) => c.slug === "santos")).toMatchObject({ arrivals: 1, departures: 1 });
     expect(counts.find((c) => c.slug === "vasco")).toMatchObject({ arrivals: 0, departures: 1 });
+  });
+
+  it("leaves out moves dated before `since`", async () => {
+    await transfers.upsertMany([
+      transfer({ playerExternalId: 1, date: "2026-09-10", from: { externalId: 10, name: "Santos", logoUrl: null } }),
+      transfer({ playerExternalId: 2, date: "2026-09-11", from: { externalId: 10, name: "Santos", logoUrl: null } }),
+    ]);
+
+    expect((await transfers.findByClub("santos", "2026-09-11")).map((t) => t.date)).toEqual(["2026-09-11"]);
+    expect((await transfers.findLatest({ limit: 10, since: "2026-09-11" })).map((t) => t.date)).toEqual(["2026-09-11"]);
+    const counts = await transfers.countByClub("A", "2026-09-11");
+    expect(counts.find((c) => c.slug === "santos")).toMatchObject({ arrivals: 0, departures: 1 });
   });
 
   it("reports the end of the last successful run", async () => {

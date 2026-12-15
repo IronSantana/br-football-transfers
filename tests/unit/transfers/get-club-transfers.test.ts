@@ -18,7 +18,7 @@ describe("GetClubTransfers", () => {
     const repo = new InMemoryTransferRepository();
     repo.items = [item("in", null, "santos"), item("out", "santos", "vasco"), item("other", "vasco", null)];
 
-    const result = await new GetClubTransfers(repo).execute("santos");
+    const result = await new GetClubTransfers(repo, "2026-01-01").execute("santos");
 
     expect(result.arrivals.map((t) => t.id)).toEqual(["in"]);
     expect(result.departures.map((t) => t.id)).toEqual(["out"]);
