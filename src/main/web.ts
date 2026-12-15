@@ -8,6 +8,7 @@ import { createPool } from "@/shared/infrastructure/postgres/pool";
 import { PgClubRepository } from "@/modules/clubs/infrastructure/pg-club-repository";
 import { PgCollectorRunRepository } from "@/modules/collection/infrastructure/pg-collector-run-repository";
 import { PgTransferRepository } from "@/modules/transfers/infrastructure/pg-transfer-repository";
+import { TRANSFER_WINDOW_START } from "@/modules/transfers/domain/transfer-window";
 import { requireEnv } from "./env";
 
 function build() {
@@ -16,9 +17,9 @@ function build() {
   const transfers = new PgTransferRepository(pool);
   const runs = new PgCollectorRunRepository(pool);
   return {
-    getLatestTransfers: new GetLatestTransfers(transfers),
-    getClubTransfers: new GetClubTransfers(transfers),
-    getDivisionSummary: new GetDivisionSummary(transfers),
+    getLatestTransfers: new GetLatestTransfers(transfers, TRANSFER_WINDOW_START),
+    getClubTransfers: new GetClubTransfers(transfers, TRANSFER_WINDOW_START),
+    getDivisionSummary: new GetDivisionSummary(transfers, TRANSFER_WINDOW_START),
     getClubLogo: new GetClubLogo(clubs),
     getLastUpdate: new GetLastUpdate(runs),
   };

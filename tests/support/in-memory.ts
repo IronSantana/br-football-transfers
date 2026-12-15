@@ -1,6 +1,6 @@
 /** In-memory fakes of the application ports, for use-case tests. */
 import type { ClubRepository, ClubWithExternalId } from "@/modules/clubs/application/ports/club-repository";
-import type { Club } from "@/modules/clubs/domain/club";
+import type { Club, Division } from "@/modules/clubs/domain/club";
 import type { CollectorRunRepository, RunResult } from "@/modules/collection/application/ports/collector-run-repository";
 import type { ExternalTeam, TransferSource } from "@/modules/collection/application/ports/transfer-source";
 import type { Logger } from "@/shared/application/logger";
@@ -69,13 +69,16 @@ export class InMemoryTransferRepository implements TransferRepository {
     }
     return added;
   }
-  async findLatest() {
-    return this.items;
+  async findLatest({ limit, since }: { limit: number; since: string }) {
+    return this.items.filter((i) => i.date >= since).slice(0, limit);
   }
-  async findByClub(slug: string) {
-    return this.items.filter((i) => i.from.clubSlug === slug || i.to.clubSlug === slug);
+  async findByClub(slug: string, since: string) {
+    return this.items.filter((i) => i.date >= since && (i.from.clubSlug === slug || i.to.clubSlug === slug));
   }
-  async countByClub(): Promise<ClubTransferCounts[]> {
+  countedSince: string | null = null;
+
+  async countByClub(...[, since]: [Division, string]): Promise<ClubTransferCounts[]> {
+    this.countedSince = since;
     return [];
   }
 }

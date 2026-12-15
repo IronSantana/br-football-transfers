@@ -30,7 +30,8 @@ export interface ClubTransferCounts {
 export interface TransferRepository {
   /** Inserts new moves and refreshes known ones. Returns how many were new. */
   upsertMany(transfers: Transfer[]): Promise<number>;
-  findLatest(options: { limit: number; division?: Division }): Promise<TransferListItem[]>;
-  findByClub(slug: string): Promise<TransferListItem[]>;
-  countByClub(division: Division): Promise<ClubTransferCounts[]>;
+  /** Moves dated on or after `since` (YYYY-MM-DD), newest first. */
+  findLatest(options: { limit: number; since: string; division?: Division }): Promise<TransferListItem[]>;
+  findByClub(slug: string, since: string): Promise<TransferListItem[]>;
+  countByClub(division: Division, since: string): Promise<ClubTransferCounts[]>;
 }

@@ -6,10 +6,13 @@ export interface ClubTransfers {
 }
 
 export class GetClubTransfers {
-  constructor(private readonly transfers: TransferRepository) {}
+  constructor(
+    private readonly transfers: TransferRepository,
+    private readonly windowStart: string,
+  ) {}
 
   async execute(slug: string): Promise<ClubTransfers> {
-    const items = await this.transfers.findByClub(slug);
+    const items = await this.transfers.findByClub(slug, this.windowStart);
     return {
       arrivals: items.filter((t) => t.to.clubSlug === slug),
       departures: items.filter((t) => t.from.clubSlug === slug),

@@ -21,6 +21,7 @@ API-Football ──▶ collector (GitHub Actions, twice a day) ──▶ Postgre
 
 1. The **collector** fetches each tracked club's moves from [API-Football](https://www.api-football.com), stores new ones and logs the run. The free plan allows 100 requests a day, so the collector stops at its request budget and starts the next run with the clubs collected longest ago.
 2. The **web app** prerenders the page shells at build time and streams the transfer lists from the database on every request, so new data appears as soon as the collector stores it.
+3. Only moves dated on or after the **transfer window start** (`TRANSFER_WINDOW_START` in `src/modules/transfers/domain/transfer-window.ts`, currently 11 Sep 2026) are collected and shown. Older rows already in the database are kept but hidden.
 
 ## Architecture
 
