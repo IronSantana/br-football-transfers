@@ -43,3 +43,14 @@ describe("findFeedLink", () => {
     expect(findFeedLink(`<link rel="stylesheet" href="/a.css">`, "https://club.example/")).toBeNull();
   });
 });
+
+describe("parseFeed with heavy entries", () => {
+  it("skips the markup inside item bodies, however deep", () => {
+    const deep = "<div>".repeat(150) + "texto" + "</div>".repeat(150);
+    const xml = `<rss><channel><item><title>Reforço chega</title><link>https://club.example/n/1</link>
+      <description>${deep}</description><content:encoded>${deep}</content:encoded></item></channel></rss>`;
+    expect(parseFeed(xml, "https://club.example/feed/")).toEqual([
+      { title: "Reforço chega", url: "https://club.example/n/1", publishedAt: null },
+    ]);
+  });
+});
