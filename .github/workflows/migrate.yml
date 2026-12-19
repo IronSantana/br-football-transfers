@@ -1,0 +1,30 @@
+name: Migrate database
+
+# Applies new SQL migrations to the production database as soon as they reach
+# main, so the site Vercel deploys from main never queries tables or columns
+# that do not exist yet. Also runs on demand. Needs the DATABASE_URL secret.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "db/migrations/**"
+  workflow_dispatch:
+
+concurrency:
+  group: migrate
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run db:migrate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}

@@ -224,6 +224,7 @@ npm run dev                  # http://localhost:3000 (admin panel at /admin)
 ## Deploying
 
 1. Create a PostgreSQL database (for example Neon, through the Vercel integration) and run `npm run db:migrate` against it.
+   After that, the **Migrate database** workflow applies new migrations whenever a change to `db/migrations/` reaches `main`. Vercel deploys at the same time, so for a minute or two the new code can run against the old schema, and the old code against the new one. Prefer migrations that only add tables and columns; rename or drop them in a later change.
 2. Import the repository in Vercel and set `DATABASE_URL`. The build does not need the database.
 3. In GitHub, add the repository secrets `DATABASE_URL` and `API_FOOTBALL_KEY`. The **Collect transfers** workflow then runs at 06:00 and 18:00 (Brasília time), and **Detect signings in club news** every two hours. Both can be started by hand from the Actions tab.
 4. For the admin panel, create a GitHub OAuth App at <https://github.com/settings/developers> (**OAuth Apps > New OAuth App**):
