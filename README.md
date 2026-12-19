@@ -135,6 +135,10 @@ tests/
 └── fixtures/                        # recorded API payloads
 ```
 
+### Naming
+
+Code, file names, branches and commits are in English. The one exception is the address of a **public page**: its route folder under `src/app` is in Portuguese, because it is the URL Brazilian visitors see and share (`/clubes/[slug]`, `/serie-a`, `/serie-b`). Pages for the admin only use English routes (`/admin/sign-in`, `/admin/sign-out`). Text shown on screen is always in Portuguese.
+
 ### Adding a feature
 
 1. Start in the **domain** if the feature introduces a new concept or rule.
