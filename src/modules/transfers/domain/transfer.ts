@@ -1,3 +1,6 @@
+/** Source id of moves confirmed by hand in the admin panel. */
+export const CURATED_SOURCE = "curation";
+
 export type TransferKind = "fee" | "free" | "loan" | "loan_return" | "unknown";
 
 /** A club as a data source names it. It may or may not be a tracked club. */
@@ -5,6 +8,11 @@ export interface TeamRef {
   externalId: number | null;
   name: string | null;
   logoUrl: string | null;
+  /**
+   * Slug of the tracked club, when the source names it directly (curated moves).
+   * Otherwise the club is matched through `externalId`.
+   */
+  clubSlug?: string | null;
 }
 
 /** One player move, as reported by a data source. */
@@ -21,6 +29,8 @@ export interface Transfer {
   feeText: string | null;
   from: TeamRef;
   to: TeamRef;
+  /** Link to the announcement, when the source has one. */
+  sourceUrl?: string | null;
 }
 
 /** A move between two different clubs, with at least one side known. */

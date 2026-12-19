@@ -10,6 +10,7 @@ const item = (id: string, from: string | null, to: string | null): TransferListI
   date: "2026-12-01",
   kind: "free",
   feeText: null,
+  sourceUrl: null,
   from: { name: from, logoUrl: null, clubSlug: from },
   to: { name: to, logoUrl: null, clubSlug: to },
 });

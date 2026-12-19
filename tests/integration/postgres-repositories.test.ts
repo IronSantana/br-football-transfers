@@ -97,6 +97,41 @@ describe.skipIf(!url)("PostgreSQL repositories", () => {
     expect(counts.find((c) => c.slug === "vasco")).toMatchObject({ arrivals: 0, departures: 1 });
   });
 
+  it("shows curated moves by club slug, with their announcement link", async () => {
+    await transfers.upsertMany([
+      transfer({
+        source: "curation",
+        playerExternalId: 7,
+        playerName: "Kaká",
+        from: { externalId: null, name: "Nacional-PB", logoUrl: null },
+        to: { externalId: null, name: null, logoUrl: null, clubSlug: "remo" },
+        sourceUrl: "https://example.com/kaka",
+      }),
+    ]);
+
+    const remo = await transfers.findByClub("remo", "2026-01-01");
+    expect(remo.map((t) => [t.playerName, t.from.name, t.to.clubSlug, t.sourceUrl])).toEqual([
+      ["Kaká", "Nacional-PB", "remo", "https://example.com/kaka"],
+    ]);
+    expect((await transfers.countByClub("B", "2026-01-01")).find((c) => c.slug === "remo")).toMatchObject({ arrivals: 1 });
+  });
+
+  it("hides another source's copy of a curated move", async () => {
+    await transfers.upsertMany([
+      transfer({ playerName: "Pedro Rocha", from: { externalId: 20, name: "Vasco", logoUrl: null }, to: { externalId: 10, name: "Santos", logoUrl: null } }),
+      transfer({
+        source: "curation",
+        playerName: "pedro rocha",
+        from: { externalId: null, name: null, logoUrl: null, clubSlug: "vasco" },
+        to: { externalId: null, name: null, logoUrl: null, clubSlug: "santos" },
+      }),
+    ]);
+
+    const santos = await transfers.findByClub("santos", "2026-01-01");
+    expect(santos.map((t) => t.playerName)).toEqual(["pedro rocha"]);
+    expect((await transfers.countByClub("A", "2026-01-01")).find((c) => c.slug === "santos")).toMatchObject({ arrivals: 1 });
+  });
+
   it("leaves out moves dated before `since`", async () => {
     await transfers.upsertMany([
       transfer({ playerExternalId: 1, date: "2026-09-10", from: { externalId: 10, name: "Santos", logoUrl: null } }),
