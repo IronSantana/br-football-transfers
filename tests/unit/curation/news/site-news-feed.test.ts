@@ -40,6 +40,13 @@ describe("SiteNewsFeed", () => {
     const none = new SiteNewsFeed({ userAgent: "test-agent", fetch: fakeFetch({ "https://club.example/": "<html></html>" }).impl });
     await expect(none.fetchLatest("https://club.example/")).rejects.toThrow(/no news feed/);
 
+    const deepPage = "<div>".repeat(150) + "</div>".repeat(150);
+    const html = new SiteNewsFeed({
+      userAgent: "test-agent",
+      fetch: fakeFetch({ "https://club.example/": "<html></html>", "https://club.example/feed/": deepPage }).impl,
+    });
+    await expect(html.fetchLatest("https://club.example/")).rejects.toThrow(/no news feed/);
+
     const down = new SiteNewsFeed({ userAgent: "test-agent", fetch: fakeFetch({ "https://club.example/": 503 }).impl });
     await expect(down.fetchLatest("https://club.example/")).rejects.toThrow(/HTTP 503/);
   });

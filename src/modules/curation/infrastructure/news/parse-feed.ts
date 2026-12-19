@@ -5,6 +5,9 @@ const parser = new XMLParser({
   ignoreAttributes: false,
   parseTagValue: false,
   isArray: (name) => name === "item" || name === "entry" || name === "link",
+  // Item bodies can hold unescaped, deeply nested HTML. Only headlines, links and
+  // dates are used, so the bodies are kept as raw text instead of being parsed.
+  stopNodes: ["*.description", "*.content:encoded", "*.content", "*.summary"],
 });
 
 const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
