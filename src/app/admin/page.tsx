@@ -31,7 +31,7 @@ async function Panel() {
         <span>
           Conectado como <strong>{login}</strong>
         </span>
-        <form action="/admin/sair" method="post">
+        <form action="/admin/sign-out" method="post">
           <button className="underline hover:text-zinc-900 dark:hover:text-zinc-100">Sair</button>
         </form>
       </div>

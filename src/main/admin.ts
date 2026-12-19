@@ -52,14 +52,14 @@ export async function currentAdmin(): Promise<string | null> {
 /** For admin pages and actions: the admin's login, or a redirect to the sign-in page. */
 export async function requireAdmin(): Promise<string> {
   const login = await currentAdmin();
-  if (!login) redirect("/admin/entrar");
+  if (!login) redirect("/admin/sign-in");
   return login;
 }
 
 /** Starts the GitHub sign-in. Returns where to send the browser. */
 export async function startSignIn(origin: string): Promise<string> {
   const config = readConfig();
-  if (!config) return "/admin/entrar?erro=config";
+  if (!config) return "/admin/sign-in?error=config";
   const state = randomBytes(16).toString("base64url");
   (await cookies()).set(STATE_COOKIE, state, cookieOptions(10 * 60));
   return new GitHubOAuth(config).authorizeUrl(origin + CALLBACK_PATH, state);

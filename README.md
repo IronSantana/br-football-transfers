@@ -33,7 +33,7 @@ Clubs announce signings on their own channels first, and aggregator APIs often t
 
 The panel lives at **`/admin`** on the site (for example `https://<your-site>/admin`, or `http://localhost:3000/admin` locally).
 
-1. Open `/admin`. You are sent to `/admin/entrar`; click **Entrar com GitHub**.
+1. Open `/admin`. You are sent to `/admin/sign-in`; click **Entrar com GitHub**.
 2. GitHub asks you to authorize the app the first time. Only the account in `ADMIN_GITHUB_LOGIN` gets in; any other account sees "Esta conta do GitHub não tem acesso ao painel".
 3. **Aguardando revisão** lists the candidates. Open the headline to read the club's announcement, fix the player, the other club, the date and the kind of move, then:
    - **Confirmar e publicar** publishes the move on the site, with a link to the announcement;

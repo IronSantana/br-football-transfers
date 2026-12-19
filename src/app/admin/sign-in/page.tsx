@@ -4,14 +4,14 @@ import { Suspense } from "react";
 export const metadata: Metadata = { title: "Entrar", robots: { index: false, follow: false } };
 
 const ERRORS: Record<string, string> = {
-  negado: "Esta conta do GitHub não tem acesso ao painel.",
-  falhou: "Não foi possível entrar com o GitHub. Tente de novo.",
+  denied: "Esta conta do GitHub não tem acesso ao painel.",
+  failed: "Não foi possível entrar com o GitHub. Tente de novo.",
   config: "O login ainda não foi configurado neste servidor (variáveis GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, ADMIN_GITHUB_LOGIN e ADMIN_SESSION_SECRET).",
 };
 
-async function ErrorMessage({ searchParams }: { searchParams: PageProps<"/admin/entrar">["searchParams"] }) {
-  const { erro } = await searchParams;
-  const message = typeof erro === "string" ? ERRORS[erro] : undefined;
+async function ErrorMessage({ searchParams }: { searchParams: PageProps<"/admin/sign-in">["searchParams"] }) {
+  const { error } = await searchParams;
+  const message = typeof error === "string" ? ERRORS[error] : undefined;
   return message ? (
     <p role="alert" className="mt-4 text-sm text-red-600">
       {message}
@@ -19,7 +19,7 @@ async function ErrorMessage({ searchParams }: { searchParams: PageProps<"/admin/
   ) : null;
 }
 
-export default function SignInPage({ searchParams }: PageProps<"/admin/entrar">) {
+export default function SignInPage({ searchParams }: PageProps<"/admin/sign-in">) {
   return (
     <div className="mx-auto max-w-md rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-950">
       <h1 className="text-2xl font-bold tracking-tight">Painel de curadoria</h1>
