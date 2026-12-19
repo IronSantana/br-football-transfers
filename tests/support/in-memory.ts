@@ -10,6 +10,9 @@ import type {
   TransferRepository,
 } from "@/modules/transfers/application/ports/transfer-repository";
 import type { Transfer } from "@/modules/transfers/domain/transfer";
+import type { CandidateRepository, NewCandidate } from "@/modules/curation/application/ports/candidate-repository";
+import type { NewsFeed, NewsItem } from "@/modules/curation/application/ports/news-feed";
+import type { TransferCandidate } from "@/modules/curation/domain/transfer-candidate";
 
 export const silentLogger: Logger = { info: () => {}, warn: () => {} };
 
@@ -121,6 +124,45 @@ export class FakeTransferSource implements TransferSource {
   async fetchTeamTransfers(teamId: number) {
     this.requestsUsed++;
     const result = this.moves[teamId] ?? [];
+    if (result instanceof Error) throw result;
+    return result;
+  }
+}
+
+export class InMemoryCandidateRepository implements CandidateRepository {
+  candidates: TransferCandidate[] = [];
+
+  async addNew(list: NewCandidate[]) {
+    let added = 0;
+    for (const c of list) {
+      if (c.sourceUrl && this.candidates.some((s) => s.sourceUrl === c.sourceUrl)) continue;
+      await this.create(c);
+      added++;
+    }
+    return added;
+  }
+  async create(c: NewCandidate) {
+    const stored: TransferCandidate = { ...c, id: this.candidates.length + 1, status: "detected" };
+    this.candidates.push(stored);
+    return stored;
+  }
+  async findById(id: number) {
+    return this.candidates.find((c) => c.id === id) ?? null;
+  }
+  async listPending() {
+    return this.candidates.filter((c) => c.status === "detected").reverse();
+  }
+  async save(c: TransferCandidate) {
+    this.candidates = this.candidates.map((s) => (s.id === c.id ? c : s));
+  }
+}
+
+/** A news feed with scripted items per site, or an error for a site that fails. */
+export class FakeNewsFeed implements NewsFeed {
+  constructor(private readonly items: Record<string, NewsItem[] | Error>) {}
+
+  async fetchLatest(siteUrl: string) {
+    const result = this.items[siteUrl] ?? [];
     if (result instanceof Error) throw result;
     return result;
   }
