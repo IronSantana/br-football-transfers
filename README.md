@@ -5,6 +5,7 @@ Real-time tracker of player signings and departures for Brazilian football clubs
 The site (in Portuguese) shows the latest moves, one page per division and one page per club with arrivals and departures.
 
 - [How it works](#how-it-works)
+- [Admin panel (curation)](#admin-panel-curation)
 - [Architecture](#architecture)
 - [Project structure](#project-structure)
 - [Testing (TDD)](#testing-tdd)
@@ -16,12 +17,43 @@ The site (in Portuguese) shows the latest moves, one page per division and one p
 ## How it works
 
 ```
-API-Football ──▶ collector (GitHub Actions, twice a day) ──▶ PostgreSQL ──▶ Next.js pages ──▶ visitors
+Club websites (RSS) ──▶ detector (every 2 h) ──▶ candidates ──▶ admin panel ──┐
+                                                       (confirm / discard)    ├──▶ PostgreSQL ──▶ Next.js pages ──▶ visitors
+API-Football ─────────▶ collector (twice a day) ───────────────────────────────┘
 ```
 
-1. The **collector** fetches each tracked club's moves from [API-Football](https://www.api-football.com), stores new ones and logs the run. The free plan allows 100 requests a day, so the collector stops at its request budget and starts the next run with the clubs collected longest ago.
-2. The **web app** prerenders the page shells at build time and streams the transfer lists from the database on every request, so new data appears as soon as the collector stores it.
-3. Only moves dated on or after the **transfer window start** (`TRANSFER_WINDOW_START` in `src/modules/transfers/domain/transfer-window.ts`, currently 11 Sep 2026) are collected and shown. Older rows already in the database are kept but hidden.
+Clubs announce signings on their own channels first, and aggregator APIs often take days to list them, so the site has two sources:
+
+1. The **detector** reads the news feeds of the clubs' official websites, keeps the headlines that look like a signing or a departure, and stores them as **candidates**. Nothing reaches the site until the admin confirms it in the [admin panel](#admin-panel-curation), where moves seen elsewhere (for example a club's Instagram post) can also be entered by hand.
+2. The **collector** fetches each tracked club's moves from [API-Football](https://www.api-football.com), stores new ones and logs the run. The free plan allows 100 requests a day, so the collector stops at its request budget and starts the next run with the clubs collected longest ago.
+3. The **web app** prerenders the page shells at build time and streams the transfer lists from the database on every request, so new data appears as soon as the collector stores it.
+4. Only moves dated on or after the **transfer window start** (`TRANSFER_WINDOW_START` in `src/modules/transfers/domain/transfer-window.ts`, currently 11 Sep 2026) are collected and shown. Older rows already in the database are kept but hidden.
+
+## Admin panel (curation)
+
+The panel lives at **`/admin`** on the site (for example `https://<your-site>/admin`, or `http://localhost:3000/admin` locally).
+
+1. Open `/admin`. You are sent to `/admin/entrar`; click **Entrar com GitHub**.
+2. GitHub asks you to authorize the app the first time. Only the account in `ADMIN_GITHUB_LOGIN` gets in; any other account sees "Esta conta do GitHub não tem acesso ao painel".
+3. **Aguardando revisão** lists the candidates. Open the headline to read the club's announcement, fix the player, the other club, the date and the kind of move, then:
+   - **Confirmar e publicar** publishes the move on the site, with a link to the announcement;
+   - **Não é transferência** discards it.
+4. **Cadastrar à mão** publishes a move the detector did not see, such as one announced only on social media.
+
+The session lasts seven days; **Sair** ends it. Changing `ADMIN_GITHUB_LOGIN` signs out the previous account.
+
+A confirmed move hides the same move when API-Football reports it later (same player name, same clubs), so it is not listed twice. Typing the player's name as the club writes it helps this match.
+
+### Review workflow
+
+A candidate has three states, and changes only once:
+
+```
+detected ──▶ confirmed  (a curated move is published, source "curation")
+   └───────▶ rejected
+```
+
+The rules live in `src/modules/curation/domain/transfer-candidate.ts` and are covered by unit tests.
 
 ## Architecture
 
@@ -79,13 +111,20 @@ src/
 │   │   ├── domain/                  # Transfer entity and rules
 │   │   ├── application/             # TransferRepository port, read use cases
 │   │   └── infrastructure/          # PgTransferRepository
-│   └── collection/                  # gathering data from external sources
-│       ├── application/             # TransferSource and run-log ports, collector use cases
+│   ├── collection/                  # gathering data from external sources
+│   │   ├── application/             # TransferSource and run-log ports, collector use cases
+│   │   └── infrastructure/
+│   │       ├── api-football/        # API-Football client, mapper and TransferSource adapter
+│   │       └── pg-collector-run-repository.ts
+│   └── curation/                    # moves detected in club news and reviewed by the admin
+│       ├── domain/                  # headline reading, TransferCandidate review rules
+│       ├── application/             # NewsFeed and CandidateRepository ports, detect/confirm/reject use cases
 │       └── infrastructure/
-│           ├── api-football/        # API-Football client, mapper and TransferSource adapter
-│           └── pg-collector-run-repository.ts
-├── shared/                          # cross-module building blocks (Logger port, PostgreSQL pool, migrations)
-├── main/                            # composition roots and CLI entry points
+│           ├── news/                # club websites list, RSS/Atom feed reader
+│           └── pg-candidate-repository.ts
+├── shared/                          # cross-module building blocks (Logger port, PostgreSQL pool, migrations,
+│                                    #   signed session tokens, GitHub sign-in)
+├── main/                            # composition roots, admin session and CLI entry points
 ├── presentation/                    # React components and view helpers
 └── app/                             # Next.js App Router routes
 db/migrations/                       # SQL migrations, applied in name order
@@ -163,7 +202,8 @@ npm install
 cp .env.example .env.local   # then fill in DATABASE_URL and API_FOOTBALL_KEY
 npm run db:migrate           # creates the tables
 npm run collect              # fetches transfers (uses up to 90 API requests)
-npm run dev                  # http://localhost:3000
+npm run detect               # reads the clubs' news feeds and stores candidates
+npm run dev                  # http://localhost:3000 (admin panel at /admin)
 ```
 
 | Script | What it does |
@@ -175,14 +215,31 @@ npm run dev                  # http://localhost:3000
 | `npm run test:integration` | integration tests (needs `TEST_DATABASE_URL`) |
 | `npm run db:migrate` | applies pending migrations |
 | `npm run collect` | runs the collector once |
+| `npm run detect` | reads the clubs' news feeds once and stores candidates |
 
 ## Deploying
 
 1. Create a PostgreSQL database (for example Neon, through the Vercel integration) and run `npm run db:migrate` against it.
 2. Import the repository in Vercel and set `DATABASE_URL`. The build does not need the database.
-3. In GitHub, add the repository secrets `DATABASE_URL` and `API_FOOTBALL_KEY`. The **Collect transfers** workflow then runs at 06:00 and 18:00 (Brasília time) and can be started by hand from the Actions tab.
+3. In GitHub, add the repository secrets `DATABASE_URL` and `API_FOOTBALL_KEY`. The **Collect transfers** workflow then runs at 06:00 and 18:00 (Brasília time), and **Detect signings in club news** every two hours. Both can be started by hand from the Actions tab.
+4. For the admin panel, create a GitHub OAuth App at <https://github.com/settings/developers> (**OAuth Apps > New OAuth App**):
+   - Homepage URL: the site address, e.g. `https://<your-site>.vercel.app`
+   - Authorization callback URL: `https://<your-site>.vercel.app/admin/auth/callback`
 
-Each season, after promotions and relegations, update `src/modules/clubs/domain/season-clubs.ts` and the search hints in `src/modules/collection/infrastructure/api-football/team-hints.ts`.
+   Generate a client secret, then set these variables in Vercel (**Settings > Environment Variables**) and redeploy:
+
+   | Variable | Value |
+   | --- | --- |
+   | `GITHUB_CLIENT_ID` | the OAuth App's client ID |
+   | `GITHUB_CLIENT_SECRET` | the OAuth App's client secret |
+   | `ADMIN_GITHUB_LOGIN` | the GitHub account allowed in the panel |
+   | `ADMIN_SESSION_SECRET` | random text of 32+ characters, e.g. `openssl rand -base64 32` |
+
+   For local development, create a second OAuth App with the callback `http://localhost:3000/admin/auth/callback` and put its values in `.env.local`.
+
+Each season, after promotions and relegations, update `src/modules/clubs/domain/season-clubs.ts`, the search hints in `src/modules/collection/infrastructure/api-football/team-hints.ts` and the club websites in `src/modules/curation/infrastructure/news/club-sites.ts`.
+
+The detector only reads clubs listed in `club-sites.ts`. A club whose site has no feed shows up as a warning in the **Detect signings in club news** log; its moves can still be entered by hand.
 
 Manual fixes for players live in `src/modules/collection/infrastructure/api-football/player-fixes.ts`, keyed by the API-Football player id, each with a reason. The next collector run applies them.
 
@@ -193,10 +250,13 @@ Manual fixes for players live in `src/modules/collection/infrastructure/api-foot
 
 | Source | Used? | Why |
 | --- | --- | --- |
-| API-Football | Yes | Public API with a transfers endpoint per team and a free plan. |
+| Clubs' official websites | Yes, reviewed by hand | Clubs announce their own signings. Only the RSS/Atom feed each site publishes is read (never the article pages), and only the headline, link and date are kept: the site shows the facts of the move and links to the club's announcement. |
+| API-Football | Yes | Public API with a transfers endpoint per team and a free plan. Often lists Brazilian moves days after the clubs announce them. |
 | CBF BID | Link only | Official registry, but its search is protected by a captcha, so it is not meant for automated access. |
 | Transfermarkt | Link only | Its terms of use reserve text and data mining, so it is not scraped. Player names link to a Transfermarkt search. |
+| News sites (ge, UOL, Lance, ...) | No | Globo's terms forbid robots and data mining, and ge publishes no per-club feed. Club announcements are the primary source anyway. |
+| Sportmonks | No | Paid aggregator (from €29/month) that does not publish how fast it lists Brazilian moves, so it would share API-Football's delay. |
 
 API-Football updates transfers several times a week, so "real time" here means as fresh as the source, checked twice a day.
 
-This is a personal portfolio project and is not affiliated with the CBF, API-Football or Transfermarkt.
+This is a personal portfolio project and is not affiliated with the CBF, the clubs, API-Football or Transfermarkt.
