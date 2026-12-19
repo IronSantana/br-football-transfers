@@ -39,10 +39,19 @@ export class SiteNewsFeed implements NewsFeed {
     if (!advertised) {
       // Check the fallback now, to report a clear error for sites without a feed.
       const probe = await this.get(feedUrl).catch(() => null);
-      if (!probe || parseFeed(probe.body, feedUrl).length === 0) throw new Error("no news feed found on the site");
+      if (!probe || !this.looksLikeFeed(probe.body, feedUrl)) throw new Error("no news feed found on the site");
     }
     this.feedUrls.set(siteUrl, feedUrl);
     return feedUrl;
+  }
+
+  /** The fallback address may answer with an ordinary web page, which the XML parser can reject. */
+  private looksLikeFeed(body: string, url: string): boolean {
+    try {
+      return parseFeed(body, url).length > 0;
+    } catch {
+      return false;
+    }
   }
 
   private async get(url: string): Promise<{ url: string; body: string }> {
