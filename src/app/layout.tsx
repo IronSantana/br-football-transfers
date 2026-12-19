@@ -35,7 +35,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>
         <footer className="border-t border-zinc-200 py-6 text-center text-xs text-zinc-500 dark:border-zinc-800">
           <p>
-            Dados de transferências: <a className="underline" href="https://www.api-football.com" target="_blank" rel="noopener noreferrer">API-Football</a>.
+            Dados de transferências: anúncios dos sites oficiais dos clubes, revisados à mão, e{" "}
+            <a className="underline" href="https://www.api-football.com" target="_blank" rel="noopener noreferrer">API-Football</a>.
             Para confirmação oficial, consulte o <a className="underline" href="https://bid.cbf.com.br/home" target="_blank" rel="noopener noreferrer">BID da CBF</a>.
           </p>
           <p className="mt-1">
