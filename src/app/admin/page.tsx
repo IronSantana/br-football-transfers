@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { requireAdmin } from "@/main/admin";
@@ -31,6 +32,9 @@ async function Panel() {
         <span>
           Conectado como <strong>{login}</strong>
         </span>
+        <Link href="/admin/transfers" className="underline hover:text-zinc-900 dark:hover:text-zinc-100">
+          Todas as transferências publicadas
+        </Link>
         <form action="/admin/sign-out" method="post">
           <button className="underline hover:text-zinc-900 dark:hover:text-zinc-100">Sair</button>
         </form>
