@@ -5,6 +5,7 @@ import { requireAdmin } from "@/main/admin";
 import { getUseCases } from "@/main/web";
 import { CLUBS } from "@/modules/clubs/domain/season-clubs";
 import { CandidateReviewError } from "@/modules/curation/domain/transfer-candidate";
+import { TransferNotFoundError } from "@/modules/transfers/application/use-cases/moderate-transfers";
 import type { ActionState } from "@/presentation/admin/action-state";
 import { readConfirmationForm, readSourceUrl } from "@/presentation/admin/confirmation-form";
 
@@ -41,4 +42,25 @@ export async function addManualTransferAction(_: ActionState, form: FormData): P
       details: readConfirmationForm(form, CLUBS),
     }),
   );
+}
+
+async function setVisibility(form: FormData, hidden: boolean): Promise<void> {
+  await requireAdmin();
+  const id = String(form.get("transferId") ?? "");
+  const useCases = getUseCases();
+  try {
+    await (hidden ? useCases.hideTransfer : useCases.restoreTransfer).execute(id);
+  } catch (err) {
+    // A move removed in another tab is already gone; the list refreshes either way.
+    if (!(err instanceof TransferNotFoundError)) throw err;
+  }
+  revalidatePath("/admin/transfers");
+}
+
+export async function hideTransferAction(form: FormData): Promise<void> {
+  await setVisibility(form, true);
+}
+
+export async function restoreTransferAction(form: FormData): Promise<void> {
+  await setVisibility(form, false);
 }

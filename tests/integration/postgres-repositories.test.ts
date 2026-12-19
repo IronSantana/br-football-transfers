@@ -135,6 +135,42 @@ describe.skipIf(!url)("PostgreSQL repositories", () => {
     expect((await transfers.countByClub("A", "2026-01-01")).find((c) => c.slug === "santos")).toMatchObject({ arrivals: 1 });
   });
 
+  it("hides a move from the site, keeps it hidden when its source reports it again, and restores it", async () => {
+    const move = transfer({ playerName: "Rafael", from: { externalId: 20, name: "Vasco", logoUrl: null }, to: { externalId: 10, name: "Santos", logoUrl: null } });
+    await transfers.upsertMany([move]);
+    const [listed] = await transfers.listForReview({ since: "2026-01-01" });
+    expect(listed).toMatchObject({ playerName: "Rafael", source: "fake", hidden: false, to: { clubSlug: "santos" } });
+
+    expect(await transfers.setHidden(listed.id, true)).toBe(true);
+    await transfers.upsertMany([move]);
+
+    expect(await transfers.findByClub("santos", "2026-01-01")).toEqual([]);
+    expect(await transfers.findLatest({ limit: 10, since: "2026-01-01" })).toEqual([]);
+    expect((await transfers.countByClub("A", "2026-01-01")).find((c) => c.slug === "santos")).toMatchObject({ arrivals: 0 });
+    expect(await transfers.listForReview({ since: "2026-01-01", clubSlug: "santos" })).toMatchObject([{ id: listed.id, hidden: true }]);
+
+    await transfers.setHidden(listed.id, false);
+    expect((await transfers.findByClub("santos", "2026-01-01")).map((t) => t.playerName)).toEqual(["Rafael"]);
+    expect(await transfers.setHidden("999999", true)).toBe(false);
+  });
+
+  it("keeps another source's copy off the site when its curated move is hidden", async () => {
+    await transfers.upsertMany([
+      transfer({ playerName: "Pedro Rocha", from: { externalId: 20, name: "Vasco", logoUrl: null }, to: { externalId: 10, name: "Santos", logoUrl: null } }),
+      transfer({
+        source: "curation",
+        playerName: "Pedro Rocha",
+        from: { externalId: null, name: null, logoUrl: null, clubSlug: "vasco" },
+        to: { externalId: null, name: null, logoUrl: null, clubSlug: "santos" },
+      }),
+    ]);
+    const review = await transfers.listForReview({ since: "2026-01-01" });
+    expect(review.map((t) => t.source)).toEqual(["curation"]);
+
+    await transfers.setHidden(review[0].id, true);
+    expect(await transfers.findByClub("santos", "2026-01-01")).toEqual([]);
+  });
+
   it("leaves out moves dated before `since`", async () => {
     await transfers.upsertMany([
       transfer({ playerExternalId: 1, date: "2026-09-10", from: { externalId: 10, name: "Santos", logoUrl: null } }),

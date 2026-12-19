@@ -43,6 +43,11 @@ describe("confirmCandidate", () => {
     });
   });
 
+  it("keeps the player's Transfermarkt id when the admin gives one", () => {
+    expect(confirmCandidate(candidate(), details).transfer.playerTransfermarktId).toBeNull();
+    expect(confirmCandidate(candidate(), { ...details, playerTransfermarktId: 363173 }).transfer.playerTransfermarktId).toBe(363173);
+  });
+
   it("turns a departure into a curated move from the club, even when the guess was wrong", () => {
     const { transfer } = confirmCandidate(candidate(), {
       ...details,
@@ -58,6 +63,7 @@ describe("confirmCandidate", () => {
     ["a blank other club", { otherClub: { name: " ", clubSlug: null } }],
     ["the same club on both sides", { otherClub: { name: "Vila Nova", clubSlug: "vila-nova" } }],
     ["an invalid date", { date: "16/12/2026" }],
+    ["an invalid Transfermarkt id", { playerTransfermarktId: 0 }],
   ])("refuses %s", (_label, change) => {
     expect(() => confirmCandidate(candidate(), { ...details, ...change })).toThrow(CandidateReviewError);
   });

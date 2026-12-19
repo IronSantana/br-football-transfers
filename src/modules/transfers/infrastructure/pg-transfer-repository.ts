@@ -4,6 +4,7 @@ import type {
   TransferListItem,
   TransferRepository,
 } from "@/modules/transfers/application/ports/transfer-repository";
+import type { ModeratedTransfer, TransferModeration } from "@/modules/transfers/application/ports/transfer-moderation";
 import type { Division } from "@/modules/clubs/domain/club";
 import { CURATED_SOURCE, type Transfer, type TransferKind } from "@/modules/transfers/domain/transfer";
 
@@ -23,17 +24,24 @@ interface ListRow {
   to_slug: string | null;
 }
 
+interface ModeratedRow extends ListRow {
+  source: string;
+  hidden: boolean;
+}
+
 // Each side is matched to a tracked club by its slug (curated moves) or through
 // its id at the same source. A move confirmed by hand hides the same move
-// reported by another source, so it is not listed twice.
-const VISIBLE = `
+// reported by another source, so it is not listed twice; it does so even
+// when the admin hid it. `listed` is what the admin reviews; `visible`
+// leaves out the moves the admin hid.
+const LISTED = `
   WITH resolved AS (
     SELECT t.*, COALESCE(t.from_club_slug, ef.club_slug) AS from_slug, COALESCE(t.to_club_slug, et.club_slug) AS to_slug
     FROM transfers t
     LEFT JOIN club_external_ids ef ON ef.source = t.source AND ef.external_id = t.from_ext_id
     LEFT JOIN club_external_ids et ON et.source = t.source AND et.external_id = t.to_ext_id
   ),
-  visible AS (
+  listed AS (
     SELECT r.* FROM resolved r
     WHERE r.source = '${CURATED_SOURCE}' OR NOT EXISTS (
       SELECT 1 FROM resolved c
@@ -42,14 +50,21 @@ const VISIBLE = `
     )
   )`;
 
-const SELECT_LIST = `${VISIBLE}
-  SELECT t.id::text, t.player_name, t.player_transfermarkt_id, to_char(t.transfer_date, 'YYYY-MM-DD') AS transfer_date,
+const VISIBLE = `${LISTED},
+  visible AS (SELECT * FROM listed WHERE hidden_at IS NULL)`;
+
+const COLUMNS = `t.id::text, t.player_name, t.player_transfermarkt_id, to_char(t.transfer_date, 'YYYY-MM-DD') AS transfer_date,
          t.kind, t.fee_text, t.source_url,
          COALESCE(cf.short_name, t.from_name) AS from_name, COALESCE(cf.logo_url, t.from_logo) AS from_logo, cf.slug AS from_slug,
-         COALESCE(ct.short_name, t.to_name) AS to_name, COALESCE(ct.logo_url, t.to_logo) AS to_logo, ct.slug AS to_slug
-  FROM visible t
-  LEFT JOIN clubs cf ON cf.slug = t.from_slug
+         COALESCE(ct.short_name, t.to_name) AS to_name, COALESCE(ct.logo_url, t.to_logo) AS to_logo, ct.slug AS to_slug`;
+
+const JOIN_CLUBS = `LEFT JOIN clubs cf ON cf.slug = t.from_slug
   LEFT JOIN clubs ct ON ct.slug = t.to_slug`;
+
+const SELECT_LIST = `${VISIBLE}
+  SELECT ${COLUMNS}
+  FROM visible t
+  ${JOIN_CLUBS}`;
 
 const toItem = (r: ListRow): TransferListItem => ({
   id: r.id,
@@ -63,7 +78,7 @@ const toItem = (r: ListRow): TransferListItem => ({
   to: { name: r.to_name, logoUrl: r.to_logo, clubSlug: r.to_slug },
 });
 
-export class PgTransferRepository implements TransferRepository {
+export class PgTransferRepository implements TransferRepository, TransferModeration {
   constructor(private readonly pool: Pool) {}
 
   async upsertMany(transfers: Transfer[]): Promise<number> {
@@ -127,5 +142,29 @@ export class PgTransferRepository implements TransferRepository {
       [division, since],
     );
     return rows.map((r) => ({ slug: r.slug, logoUrl: r.logo_url, arrivals: r.arrivals, departures: r.departures }));
+  }
+
+  async listForReview({ since, clubSlug }: { since: string; clubSlug?: string }): Promise<ModeratedTransfer[]> {
+    const { rows } = await this.pool.query<ModeratedRow>(
+      `${LISTED}
+       SELECT ${COLUMNS}, t.source, t.hidden_at IS NOT NULL AS hidden
+       FROM listed t
+       ${JOIN_CLUBS}
+       WHERE (ct.slug IS NOT NULL OR cf.slug IS NOT NULL)
+         AND ($2::text IS NULL OR ct.slug = $2 OR cf.slug = $2)
+         AND t.transfer_date >= $1::date
+       ORDER BY t.transfer_date DESC, t.first_seen_at DESC, t.id DESC`,
+      [since, clubSlug ?? null],
+    );
+    return rows.map((r) => ({ ...toItem(r), source: r.source, hidden: r.hidden }));
+  }
+
+  async setHidden(id: string, hidden: boolean): Promise<boolean> {
+    if (!/^\d+$/.test(id)) return false;
+    const { rowCount } = await this.pool.query(
+      `UPDATE transfers SET hidden_at = CASE WHEN $2 THEN COALESCE(hidden_at, now()) END WHERE id = $1::bigint`,
+      [id, hidden],
+    );
+    return rowCount === 1;
   }
 }
