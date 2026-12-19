@@ -10,6 +10,7 @@ import type {
   TransferRepository,
 } from "@/modules/transfers/application/ports/transfer-repository";
 import type { Transfer } from "@/modules/transfers/domain/transfer";
+import type { ModeratedTransfer, TransferModeration } from "@/modules/transfers/application/ports/transfer-moderation";
 import type { CandidateRepository, NewCandidate } from "@/modules/curation/application/ports/candidate-repository";
 import type { NewsFeed, NewsItem } from "@/modules/curation/application/ports/news-feed";
 import type { TransferCandidate } from "@/modules/curation/domain/transfer-candidate";
@@ -165,5 +166,21 @@ export class FakeNewsFeed implements NewsFeed {
     const result = this.items[siteUrl] ?? [];
     if (result instanceof Error) throw result;
     return result;
+  }
+}
+
+export class InMemoryTransferModeration implements TransferModeration {
+  items: ModeratedTransfer[] = [];
+
+  async listForReview({ since, clubSlug }: { since: string; clubSlug?: string }) {
+    return this.items.filter(
+      (t) => t.date >= since && (!clubSlug || t.from.clubSlug === clubSlug || t.to.clubSlug === clubSlug),
+    );
+  }
+  async setHidden(id: string, hidden: boolean) {
+    const item = this.items.find((t) => t.id === id);
+    if (!item) return false;
+    item.hidden = hidden;
+    return true;
   }
 }
