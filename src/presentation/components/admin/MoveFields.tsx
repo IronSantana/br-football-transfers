@@ -58,6 +58,9 @@ export function MoveFields({
       <Field label="Data">
         <input type="date" name="date" required defaultValue={date} className={input} />
       </Field>
+      <Field label="Jogador no Transfermarkt (opcional)">
+        <input name="transfermarktUrl" placeholder="https://www.transfermarkt.com.br/.../profil/spieler/123" className={input} />
+      </Field>
       <Field label="Modalidade">
         <select name="kind" defaultValue="unknown" className={input}>
           {KIND_OPTIONS.map((k) => (

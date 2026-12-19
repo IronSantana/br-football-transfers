@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readConfirmationForm, readSourceUrl } from "@/presentation/admin/confirmation-form";
+import { readConfirmationForm, readSourceUrl, readTransfermarktId } from "@/presentation/admin/confirmation-form";
 import { club } from "../../support/in-memory";
 
 const clubs = [{ ...club("criciuma", "B"), name: "Criciúma", shortName: "Criciúma" }];
@@ -16,7 +16,14 @@ describe("readConfirmationForm", () => {
       form({ playerName: " César ", direction: "arrival", otherClubSlug: "criciuma", date: "2026-12-16", kind: "free" }),
       clubs,
     );
-    expect(d).toEqual({ playerName: "César", direction: "arrival", otherClub: { name: "Criciúma", clubSlug: "criciuma" }, date: "2026-12-16", kind: "free" });
+    expect(d).toEqual({
+      playerName: "César",
+      direction: "arrival",
+      otherClub: { name: "Criciúma", clubSlug: "criciuma" },
+      date: "2026-12-16",
+      kind: "free",
+      playerTransfermarktId: null,
+    });
   });
 
   it("links a typed name to a tracked club, ignoring accents and case", () => {
@@ -34,5 +41,20 @@ describe("readSourceUrl", () => {
     expect(readSourceUrl(form({ sourceUrl: "https://instagram.com/p/1" }))).toBe("https://instagram.com/p/1");
     expect(readSourceUrl(form({ sourceUrl: "javascript:alert(1)" }))).toBeNull();
     expect(readSourceUrl(form({ sourceUrl: "" }))).toBeNull();
+  });
+});
+
+describe("readTransfermarktId", () => {
+  it("reads the id from a player profile link or a bare number", () => {
+    expect(readTransfermarktId("https://www.transfermarkt.com.br/cesar-martins/profil/spieler/363173")).toBe(363173);
+    expect(readTransfermarktId("https://www.transfermarkt.com/x/leistungsdaten/spieler/42?saison=2026")).toBe(42);
+    expect(readTransfermarktId(" 363173 ")).toBe(363173);
+    expect(readTransfermarktId("")).toBeNull();
+  });
+
+  it("gives 0 for links that are not Transfermarkt player pages", () => {
+    expect(readTransfermarktId("https://example.com/profil/spieler/1")).toBe(0);
+    expect(readTransfermarktId("https://www.transfermarkt.com.br/verein/startseite/verein/1")).toBe(0);
+    expect(readTransfermarktId("não sei")).toBe(0);
   });
 });
