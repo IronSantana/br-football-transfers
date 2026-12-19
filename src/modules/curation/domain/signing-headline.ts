@@ -18,10 +18,14 @@ const DEPARTURE = [/\bdeixa\b/, /\bse despede\b/, /\bdespedida\b/, /\brescis/, /
 
 const ARRIVAL = [/\bcontrat/, /\breforco\b/, /\bacerta com\b/, /\bchega\b/, /\bchegada\b/, /\be o novo\b/, /\boficializa\b/, /\bbem-vind[oa]\b/, /\bboas-vindas\b/, /\bassina com\b/];
 
-const POSITIONS = ["atacante", "centroavante", "zagueiro", "lateral-direito", "lateral-esquerdo", "lateral", "volante", "meio-campista", "meia-atacante", "meia", "goleiro", "ponta", "extremo"]
+const POSITION_WORDS = ["atacante", "centroavante", "zagueiro", "lateral-direito", "lateral-esquerdo", "lateral", "volante", "meio-campista", "meia-atacante", "meia", "goleiro", "ponta", "extremo"];
+const POSITIONS = POSITION_WORDS
   // Case-sensitive regex, so allow a capital first letter by hand.
   .map((p) => `[${p[0]}${p[0].toUpperCase()}]${p.slice(1)}`)
   .join("|");
+// "Clube anuncia o zagueiro Fulano" is an arrival even without a signing keyword.
+const ANNOUNCES_PLAYER = new RegExp(`\\banuncia\\b.*\\b(?:${POSITION_WORDS.join("|")})\\b`);
+
 const NAME_WORD = "\\p{Lu}[\\p{L}'.-]*";
 const PLAYER_AFTER_POSITION = new RegExp(`(?:${POSITIONS})\\s+(${NAME_WORD}(?:\\s+(?:d[aeo]s?\\s+)?${NAME_WORD})*)`, "u");
 
@@ -40,9 +44,10 @@ export function readSigningHeadline(title: string): SigningHeadline | null {
   if (IGNORED.some((re) => re.test(text))) return null;
   const direction: MoveDirection | null = DEPARTURE.some((re) => re.test(text))
     ? "departure"
-    : ARRIVAL.some((re) => re.test(text))
+    : ARRIVAL.some((re) => re.test(text)) || ANNOUNCES_PLAYER.test(text)
       ? "arrival"
       : null;
   if (direction === null) return null;
+
   return { direction, playerName: guessPlayerName(title) };
 }

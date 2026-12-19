@@ -5,6 +5,7 @@ describe("readSigningHeadline", () => {
   it.each([
     "Vila Nova anuncia a contratação do zagueiro César Martins",
     "Coritiba anuncia contratação de Pedro Rocha",
+    "Vila Nova anuncia o zagueiro César Martins",
     "Reforço! Kaká é o novo centroavante do Tigre",
     "Clube acerta com o atacante André Luís para 2027",
     "Bem-vindo, Lucas Barbosa!",
