@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { GitHubOAuth } from "@/shared/infrastructure/auth/github-oauth";
 import { signToken, verifyToken } from "@/shared/infrastructure/auth/signed-token";
+import { requestOrigin, siteOrigin as resolveSiteOrigin } from "@/shared/infrastructure/http/origin";
 
 /**
  * Admin access: one person, identified by their GitHub login (ADMIN_GITHUB_LOGIN).
@@ -40,6 +41,10 @@ const cookieOptions = (maxAgeSeconds: number) => ({
   maxAge: maxAgeSeconds,
 });
 
+/** Pins the OAuth callback to SITE_URL when it is set (see `siteOrigin`). */
+export const siteOrigin = (requestOrigin: string) => resolveSiteOrigin(process.env.SITE_URL, requestOrigin);
+export { requestOrigin };
+
 /** The signed-in admin's GitHub login, or null. */
 export async function currentAdmin(): Promise<string | null> {
   const config = readConfig();
@@ -62,7 +67,7 @@ export async function startSignIn(origin: string): Promise<string> {
   if (!config) return "/admin/sign-in?error=config";
   const state = randomBytes(16).toString("base64url");
   (await cookies()).set(STATE_COOKIE, state, cookieOptions(10 * 60));
-  return new GitHubOAuth(config).authorizeUrl(origin + CALLBACK_PATH, state);
+  return new GitHubOAuth(config).authorizeUrl(siteOrigin(origin) + CALLBACK_PATH, state);
 }
 
 export type SignInResult = "ok" | "denied" | "failed" | "config";
@@ -80,7 +85,7 @@ export async function finishSignIn(origin: string, code: string | null, state: s
 
   let login: string;
   try {
-    login = await new GitHubOAuth(config).loginFromCode(code, origin + CALLBACK_PATH);
+    login = await new GitHubOAuth(config).loginFromCode(code, siteOrigin(origin) + CALLBACK_PATH);
   } catch (err) {
     console.warn(`admin sign-in: ${(err as Error).message}`);
     return "failed";

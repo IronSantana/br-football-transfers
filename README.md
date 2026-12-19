@@ -239,6 +239,7 @@ npm run dev                  # http://localhost:3000 (admin panel at /admin)
    | `GITHUB_CLIENT_SECRET` | the OAuth App's client secret |
    | `ADMIN_GITHUB_LOGIN` | the GitHub account allowed in the panel |
    | `ADMIN_SESSION_SECRET` | random text of 32+ characters, e.g. `openssl rand -base64 32` |
+   | `SITE_URL` | the site's public address, e.g. `https://<your-site>.vercel.app`; sign-in then always returns there, even from preview addresses |
 
    For local development, create a second OAuth App with the callback `http://localhost:3000/admin/auth/callback` and put its values in `.env.local`.
 
