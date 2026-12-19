@@ -8,6 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PgClubRepository } from "@/modules/clubs/infrastructure/pg-club-repository";
 import { PgCollectorRunRepository } from "@/modules/collection/infrastructure/pg-collector-run-repository";
 import { PgTransferRepository } from "@/modules/transfers/infrastructure/pg-transfer-repository";
+import { PgCandidateRepository } from "@/modules/curation/infrastructure/pg-candidate-repository";
 import { migrate } from "@/shared/infrastructure/postgres/migrate";
 import { createPool } from "@/shared/infrastructure/postgres/pool";
 import { club, transfer } from "../support/in-memory";
@@ -19,6 +20,7 @@ describe.skipIf(!url)("PostgreSQL repositories", () => {
   let clubs: PgClubRepository;
   let transfers: PgTransferRepository;
   let runs: PgCollectorRunRepository;
+  let candidates: PgCandidateRepository;
 
   beforeAll(async () => {
     pool = createPool(url!);
@@ -27,10 +29,11 @@ describe.skipIf(!url)("PostgreSQL repositories", () => {
     clubs = new PgClubRepository(pool);
     transfers = new PgTransferRepository(pool);
     runs = new PgCollectorRunRepository(pool);
+    candidates = new PgCandidateRepository(pool);
   });
 
   beforeEach(async () => {
-    await pool.query("TRUNCATE transfers, club_external_ids, clubs, collector_runs RESTART IDENTITY CASCADE");
+    await pool.query("TRUNCATE transfers, club_external_ids, clubs, collector_runs, transfer_candidates RESTART IDENTITY CASCADE");
     await clubs.replaceAll([club("santos", "A"), club("vasco", "A"), club("remo", "B")], 2027);
     await clubs.setExternalId("santos", "fake", 10, "santos.png");
     await clubs.setExternalId("vasco", "fake", 20, null);
@@ -97,6 +100,41 @@ describe.skipIf(!url)("PostgreSQL repositories", () => {
     expect(counts.find((c) => c.slug === "vasco")).toMatchObject({ arrivals: 0, departures: 1 });
   });
 
+  it("shows curated moves by club slug, with their announcement link", async () => {
+    await transfers.upsertMany([
+      transfer({
+        source: "curation",
+        playerExternalId: 7,
+        playerName: "Kaká",
+        from: { externalId: null, name: "Nacional-PB", logoUrl: null },
+        to: { externalId: null, name: null, logoUrl: null, clubSlug: "remo" },
+        sourceUrl: "https://example.com/kaka",
+      }),
+    ]);
+
+    const remo = await transfers.findByClub("remo", "2026-01-01");
+    expect(remo.map((t) => [t.playerName, t.from.name, t.to.clubSlug, t.sourceUrl])).toEqual([
+      ["Kaká", "Nacional-PB", "remo", "https://example.com/kaka"],
+    ]);
+    expect((await transfers.countByClub("B", "2026-01-01")).find((c) => c.slug === "remo")).toMatchObject({ arrivals: 1 });
+  });
+
+  it("hides another source's copy of a curated move", async () => {
+    await transfers.upsertMany([
+      transfer({ playerName: "Pedro Rocha", from: { externalId: 20, name: "Vasco", logoUrl: null }, to: { externalId: 10, name: "Santos", logoUrl: null } }),
+      transfer({
+        source: "curation",
+        playerName: "pedro rocha",
+        from: { externalId: null, name: null, logoUrl: null, clubSlug: "vasco" },
+        to: { externalId: null, name: null, logoUrl: null, clubSlug: "santos" },
+      }),
+    ]);
+
+    const santos = await transfers.findByClub("santos", "2026-01-01");
+    expect(santos.map((t) => t.playerName)).toEqual(["pedro rocha"]);
+    expect((await transfers.countByClub("A", "2026-01-01")).find((c) => c.slug === "santos")).toMatchObject({ arrivals: 1 });
+  });
+
   it("leaves out moves dated before `since`", async () => {
     await transfers.upsertMany([
       transfer({ playerExternalId: 1, date: "2026-09-10", from: { externalId: 10, name: "Santos", logoUrl: null } }),
@@ -117,5 +155,31 @@ describe.skipIf(!url)("PostgreSQL repositories", () => {
     const ok = await runs.start("fake");
     await runs.finish(ok, { status: "ok", requestsUsed: 3, newTransfers: 2, message: null });
     expect(await runs.lastSuccessfulAt()).toBeInstanceOf(Date);
+  });
+
+  it("stores candidates once per news link and lists the pending ones, newest first", async () => {
+    const news = (url: string | null, publishedAt: string | null) => ({
+      clubSlug: "remo",
+      direction: "arrival" as const,
+      headline: "Remo anuncia o meia Fulano",
+      sourceUrl: url,
+      publishedAt,
+      suggestedPlayerName: "Fulano",
+    });
+
+    expect(await candidates.addNew([news("https://a", "2026-12-01T10:00:00Z"), news("https://b", "2026-12-02T10:00:00Z")])).toBe(2);
+    expect(await candidates.addNew([news("https://a", "2026-12-01T10:00:00Z")])).toBe(0);
+    const manual = await candidates.create(news(null, null));
+    const another = await candidates.create(news(null, null));
+    expect(another.id).not.toBe(manual.id);
+
+    const pending = await candidates.listPending();
+    expect(pending.slice(2).map((c) => c.sourceUrl)).toEqual(["https://b", "https://a"]);
+    expect(pending[2]).toMatchObject({ clubSlug: "remo", status: "detected", publishedAt: "2026-12-02T10:00:00.000Z" });
+
+    await candidates.save({ ...pending[2], status: "rejected" });
+    expect((await candidates.findById(pending[2].id))?.status).toBe("rejected");
+    expect((await candidates.listPending()).map((c) => c.sourceUrl)).not.toContain("https://b");
+    expect(await candidates.findById(999)).toBeNull();
   });
 });

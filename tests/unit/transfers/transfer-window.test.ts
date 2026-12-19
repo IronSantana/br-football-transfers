@@ -13,6 +13,7 @@ const item = (id: string, date: string): TransferListItem => ({
   date,
   kind: "free",
   feeText: null,
+  sourceUrl: null,
   from: { name: "Santos", logoUrl: null, clubSlug: "santos" },
   to: { name: "Vasco", logoUrl: null, clubSlug: "vasco" },
 });

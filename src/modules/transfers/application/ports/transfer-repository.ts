@@ -17,6 +17,8 @@ export interface TransferListItem {
   date: string;
   kind: TransferKind;
   feeText: string | null;
+  /** Link to the club's announcement, for moves confirmed by hand. */
+  sourceUrl: string | null;
   from: TransferSide;
   to: TransferSide;
 }

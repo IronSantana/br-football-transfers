@@ -60,6 +60,11 @@ export function TransferList({ rows, empty }: { rows: TransferListItem[]; empty:
             <time dateTime={t.date} className="text-xs text-zinc-500">
               {formatDate(t.date)}
             </time>
+            {t.sourceUrl && (
+              <a href={t.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-emerald-700 hover:underline dark:text-emerald-400">
+                anúncio oficial ↗
+              </a>
+            )}
           </div>
         </li>
       ))}

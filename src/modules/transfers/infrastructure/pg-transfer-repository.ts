@@ -5,7 +5,7 @@ import type {
   TransferRepository,
 } from "@/modules/transfers/application/ports/transfer-repository";
 import type { Division } from "@/modules/clubs/domain/club";
-import type { Transfer, TransferKind } from "@/modules/transfers/domain/transfer";
+import { CURATED_SOURCE, type Transfer, type TransferKind } from "@/modules/transfers/domain/transfer";
 
 interface ListRow {
   id: string;
@@ -14,6 +14,7 @@ interface ListRow {
   transfer_date: string;
   kind: TransferKind;
   fee_text: string | null;
+  source_url: string | null;
   from_name: string | null;
   from_logo: string | null;
   from_slug: string | null;
@@ -22,17 +23,33 @@ interface ListRow {
   to_slug: string | null;
 }
 
-// Each side is matched to a tracked club through its id at the same source.
-const SELECT_LIST = `
+// Each side is matched to a tracked club by its slug (curated moves) or through
+// its id at the same source. A move confirmed by hand hides the same move
+// reported by another source, so it is not listed twice.
+const VISIBLE = `
+  WITH resolved AS (
+    SELECT t.*, COALESCE(t.from_club_slug, ef.club_slug) AS from_slug, COALESCE(t.to_club_slug, et.club_slug) AS to_slug
+    FROM transfers t
+    LEFT JOIN club_external_ids ef ON ef.source = t.source AND ef.external_id = t.from_ext_id
+    LEFT JOIN club_external_ids et ON et.source = t.source AND et.external_id = t.to_ext_id
+  ),
+  visible AS (
+    SELECT r.* FROM resolved r
+    WHERE r.source = '${CURATED_SOURCE}' OR NOT EXISTS (
+      SELECT 1 FROM resolved c
+      WHERE c.source = '${CURATED_SOURCE}' AND lower(c.player_name) = lower(r.player_name)
+        AND c.from_slug IS NOT DISTINCT FROM r.from_slug AND c.to_slug IS NOT DISTINCT FROM r.to_slug
+    )
+  )`;
+
+const SELECT_LIST = `${VISIBLE}
   SELECT t.id::text, t.player_name, t.player_transfermarkt_id, to_char(t.transfer_date, 'YYYY-MM-DD') AS transfer_date,
-         t.kind, t.fee_text,
+         t.kind, t.fee_text, t.source_url,
          COALESCE(cf.short_name, t.from_name) AS from_name, COALESCE(cf.logo_url, t.from_logo) AS from_logo, cf.slug AS from_slug,
          COALESCE(ct.short_name, t.to_name) AS to_name, COALESCE(ct.logo_url, t.to_logo) AS to_logo, ct.slug AS to_slug
-  FROM transfers t
-  LEFT JOIN club_external_ids ef ON ef.source = t.source AND ef.external_id = t.from_ext_id
-  LEFT JOIN clubs cf ON cf.slug = ef.club_slug
-  LEFT JOIN club_external_ids et ON et.source = t.source AND et.external_id = t.to_ext_id
-  LEFT JOIN clubs ct ON ct.slug = et.club_slug`;
+  FROM visible t
+  LEFT JOIN clubs cf ON cf.slug = t.from_slug
+  LEFT JOIN clubs ct ON ct.slug = t.to_slug`;
 
 const toItem = (r: ListRow): TransferListItem => ({
   id: r.id,
@@ -41,6 +58,7 @@ const toItem = (r: ListRow): TransferListItem => ({
   date: r.transfer_date,
   kind: r.kind,
   feeText: r.fee_text,
+  sourceUrl: r.source_url,
   from: { name: r.from_name, logoUrl: r.from_logo, clubSlug: r.from_slug },
   to: { name: r.to_name, logoUrl: r.to_logo, clubSlug: r.to_slug },
 });
@@ -53,16 +71,19 @@ export class PgTransferRepository implements TransferRepository {
     for (const t of transfers) {
       const { rows } = await this.pool.query<{ inserted: boolean }>(
         `INSERT INTO transfers (source, player_ext_id, player_name, player_transfermarkt_id, transfer_date, kind,
-           fee_text, from_ext_id, from_name, from_logo, to_ext_id, to_name, to_logo)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+           fee_text, from_ext_id, from_name, from_logo, to_ext_id, to_name, to_logo, from_club_slug, to_club_slug, source_url)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
          ON CONFLICT (source, player_ext_id, transfer_date, from_ext_id, to_ext_id) DO UPDATE SET
            player_name = EXCLUDED.player_name, player_transfermarkt_id = EXCLUDED.player_transfermarkt_id, kind = EXCLUDED.kind, fee_text = EXCLUDED.fee_text,
            from_name = EXCLUDED.from_name, from_logo = EXCLUDED.from_logo,
-           to_name = EXCLUDED.to_name, to_logo = EXCLUDED.to_logo, last_seen_at = now()
+           to_name = EXCLUDED.to_name, to_logo = EXCLUDED.to_logo,
+           from_club_slug = EXCLUDED.from_club_slug, to_club_slug = EXCLUDED.to_club_slug, source_url = EXCLUDED.source_url,
+           last_seen_at = now()
          RETURNING (xmax = 0) AS inserted`,
         [
           t.source, t.playerExternalId, t.playerName, t.playerTransfermarktId, t.date, t.kind, t.feeText,
           t.from.externalId, t.from.name, t.from.logoUrl, t.to.externalId, t.to.name, t.to.logoUrl,
+          t.from.clubSlug ?? null, t.to.clubSlug ?? null, t.sourceUrl ?? null,
         ],
       );
       if (rows[0]?.inserted) inserted++;
@@ -95,13 +116,12 @@ export class PgTransferRepository implements TransferRepository {
 
   async countByClub(division: Division, since: string): Promise<ClubTransferCounts[]> {
     const { rows } = await this.pool.query<{ slug: string; logo_url: string | null; arrivals: number; departures: number }>(
-      `SELECT c.slug, c.logo_url,
-              count(*) FILTER (WHERE t.to_ext_id = e.external_id)::int AS arrivals,
-              count(*) FILTER (WHERE t.from_ext_id = e.external_id)::int AS departures
+      `${VISIBLE}
+       SELECT c.slug, c.logo_url,
+              count(*) FILTER (WHERE t.to_slug = c.slug)::int AS arrivals,
+              count(*) FILTER (WHERE t.from_slug = c.slug)::int AS departures
        FROM clubs c
-       LEFT JOIN club_external_ids e ON e.club_slug = c.slug
-       LEFT JOIN transfers t ON t.source = e.source AND (t.to_ext_id = e.external_id OR t.from_ext_id = e.external_id)
-         AND t.transfer_date >= $2::date
+       LEFT JOIN visible t ON (t.to_slug = c.slug OR t.from_slug = c.slug) AND t.transfer_date >= $2::date
        WHERE c.division = $1
        GROUP BY c.slug, c.logo_url`,
       [division, since],
