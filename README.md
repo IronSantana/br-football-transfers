@@ -39,6 +39,9 @@ The panel lives at **`/admin`** on the site (for example `https://<your-site>/ad
    - **Confirmar e publicar** publishes the move on the site, with a link to the announcement;
    - **Não é transferência** discards it.
 4. **Cadastrar à mão** publishes a move the detector did not see, such as one announced only on social media.
+5. **Todas as transferências publicadas** (`/admin/transfers`) lists every move of the window, from any source, with a club filter. **Remover do site** takes a move off the site and **Restaurar** brings it back. A removed move stays off the site when API-Football reports it again (the collector never touches `transfers.hidden_at`).
+
+The review forms take an optional link to the player's Transfermarkt profile (or just its number). Only the player's id is kept, and the site links to the profile; Transfermarkt is never fetched.
 
 The session lasts seven days; **Sair** ends it. Changing `ADMIN_GITHUB_LOGIN` signs out the previous account.
 
