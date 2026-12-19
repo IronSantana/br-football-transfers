@@ -1,9 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
 import type { TransferCandidate } from "@/modules/curation/domain/transfer-candidate";
 import { formatDate } from "../../format";
-import { INITIAL_ACTION_STATE, type ClubOption, type FormAction } from "../../admin/action-state";
+import type { ClubOption, FormAction } from "../../admin/action-state";
+import { useAdminForm } from "./use-admin-form";
 import { MoveFields } from "./MoveFields";
 
 const DIRECTION_LABELS = { arrival: "chegada", departure: "saída" } as const;
@@ -23,10 +23,11 @@ export function CandidateCard({
   confirmAction: FormAction;
   rejectAction: FormAction;
 }) {
-  const [confirmState, confirm, confirming] = useActionState(confirmAction, INITIAL_ACTION_STATE);
-  const [rejectState, reject, rejecting] = useActionState(rejectAction, INITIAL_ACTION_STATE);
+  const { formRef, onSubmit, state, pending, pendingAction } = useAdminForm({ confirm: confirmAction, reject: rejectAction });
+  const confirming = pendingAction === "confirm";
+  const rejecting = pendingAction === "reject";
   const published = candidate.publishedAt?.slice(0, 10) ?? null;
-  const error = confirmState.error ?? rejectState.error;
+  const error = state.error;
 
   return (
     <li className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
@@ -46,7 +47,7 @@ export function CandidateCard({
         )}
       </p>
 
-      <form action={confirm} className="mt-3 grid gap-3 sm:grid-cols-3">
+      <form ref={formRef} onSubmit={onSubmit} className="mt-3 grid gap-3 sm:grid-cols-3">
         <input type="hidden" name="candidateId" value={candidate.id} />
         <MoveFields
           clubs={clubs}
@@ -57,15 +58,18 @@ export function CandidateCard({
         />
         <div className="flex items-end gap-2 sm:col-span-3">
           <button
-            disabled={confirming || rejecting}
+            name="_action"
+            value="confirm"
+            disabled={pending}
             className="rounded-md bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
           >
             {confirming ? "Publicando…" : "Confirmar e publicar"}
           </button>
           <button
-            formAction={reject}
+            name="_action"
+            value="reject"
             formNoValidate
-            disabled={confirming || rejecting}
+            disabled={pending}
             className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
           >
             {rejecting ? "Descartando…" : "Não é transferência"}
