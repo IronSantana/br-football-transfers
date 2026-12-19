@@ -28,6 +28,8 @@ export interface ConfirmationDetails {
   /** YYYY-MM-DD */
   date: string;
   kind: TransferKind;
+  /** The player's Transfermarkt profile id, when the admin knows it. Only used for an outbound link. */
+  playerTransfermarktId?: number | null;
 }
 
 export class CandidateReviewError extends Error {}
@@ -49,6 +51,8 @@ export function confirmCandidate(
   if (!otherName) throw new CandidateReviewError("Informe o outro clube.");
   if (d.otherClub.clubSlug === c.clubSlug) throw new CandidateReviewError("O outro clube não pode ser o próprio clube.");
   if (!ISO_DATE.test(d.date) || Number.isNaN(Date.parse(d.date))) throw new CandidateReviewError("Data inválida.");
+  const tmId = d.playerTransfermarktId ?? null;
+  if (tmId !== null && (!Number.isInteger(tmId) || tmId <= 0)) throw new CandidateReviewError("Link do Transfermarkt inválido.");
 
   const club: TeamRef = { externalId: null, name: null, logoUrl: null, clubSlug: c.clubSlug };
   const other: TeamRef = { externalId: null, name: otherName, logoUrl: null, clubSlug: d.otherClub.clubSlug };
@@ -61,7 +65,7 @@ export function confirmCandidate(
       // A curated move has no player id at an outside source; the candidate id keeps it unique.
       playerExternalId: c.id,
       playerName,
-      playerTransfermarktId: null,
+      playerTransfermarktId: tmId,
       date: d.date,
       kind: d.kind,
       feeText: null,
