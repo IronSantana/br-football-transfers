@@ -9,6 +9,11 @@ import { PgClubRepository } from "@/modules/clubs/infrastructure/pg-club-reposit
 import { PgCollectorRunRepository } from "@/modules/collection/infrastructure/pg-collector-run-repository";
 import { PgTransferRepository } from "@/modules/transfers/infrastructure/pg-transfer-repository";
 import { TRANSFER_WINDOW_START } from "@/modules/transfers/domain/transfer-window";
+import { AddManualTransfer } from "@/modules/curation/application/use-cases/add-manual-transfer";
+import { ConfirmCandidate } from "@/modules/curation/application/use-cases/confirm-candidate";
+import { ListPendingCandidates } from "@/modules/curation/application/use-cases/list-pending-candidates";
+import { RejectCandidate } from "@/modules/curation/application/use-cases/reject-candidate";
+import { PgCandidateRepository } from "@/modules/curation/infrastructure/pg-candidate-repository";
 import { requireEnv } from "./env";
 
 function build() {
@@ -16,12 +21,18 @@ function build() {
   const clubs = new PgClubRepository(pool);
   const transfers = new PgTransferRepository(pool);
   const runs = new PgCollectorRunRepository(pool);
+  const candidates = new PgCandidateRepository(pool);
   return {
     getLatestTransfers: new GetLatestTransfers(transfers, TRANSFER_WINDOW_START),
     getClubTransfers: new GetClubTransfers(transfers, TRANSFER_WINDOW_START),
     getDivisionSummary: new GetDivisionSummary(transfers, TRANSFER_WINDOW_START),
     getClubLogo: new GetClubLogo(clubs),
     getLastUpdate: new GetLastUpdate(runs),
+    // Admin panel. Callers must check access with requireAdmin() from "@/main/admin".
+    listPendingCandidates: new ListPendingCandidates(candidates),
+    confirmCandidate: new ConfirmCandidate(candidates, transfers),
+    rejectCandidate: new RejectCandidate(candidates),
+    addManualTransfer: new AddManualTransfer(candidates, transfers),
   };
 }
 
