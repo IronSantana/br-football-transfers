@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { TransferListItem, TransferSide } from "@/modules/transfers/application/ports/transfer-repository";
-import { formatDate, kindLabel, playerProfileUrl } from "../format";
+import { formatDate, kindLabel, playerProfileUrl, positionLabel } from "../format";
 import { clubPath } from "../routes";
 import { ClubBadge } from "./ClubBadge";
 
@@ -47,6 +47,7 @@ export function TransferList({ rows, empty }: { rows: TransferListItem[]; empty:
             >
               {t.playerName}
             </a>
+            {t.playerPosition && <span className="ml-2 text-xs font-medium uppercase tracking-wide text-zinc-500">{positionLabel(t.playerPosition)}</span>}
             <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
               <Side side={t.from} />
               <span aria-label="para">→</span>

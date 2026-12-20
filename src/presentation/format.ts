@@ -1,3 +1,4 @@
+import { PLAYER_POSITIONS, type PlayerPosition } from "@/modules/players/domain/player-position";
 import type { TransferKind } from "@/modules/transfers/domain/transfer";
 
 const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -21,6 +22,26 @@ export function kindLabel(kind: TransferKind, feeText: string | null): string {
     default:
       return "Valor não divulgado";
   }
+}
+
+const POSITION_LABELS: Record<PlayerPosition, string> = {
+  goalkeeper: "Goleiro",
+  right_back: "Lateral-direito",
+  centre_back: "Zagueiro",
+  left_back: "Lateral-esquerdo",
+  defensive_midfielder: "Volante",
+  central_midfielder: "Meio-campista",
+  attacking_midfielder: "Meia",
+  right_winger: "Ponta-direita",
+  left_winger: "Ponta-esquerda",
+  striker: "Atacante",
+};
+
+/** The positions in field order, for the admin forms. */
+export const POSITION_OPTIONS = PLAYER_POSITIONS.map((value) => ({ value, label: POSITION_LABELS[value] }));
+
+export function positionLabel(position: PlayerPosition | null): string | null {
+  return position === null ? null : POSITION_LABELS[position];
 }
 
 export function formatDateTime(date: Date): string {

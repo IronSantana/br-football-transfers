@@ -15,6 +15,7 @@ const moved = (id: string, overrides: Partial<ModeratedTransfer> = {}): Moderate
   id,
   playerName: id,
   playerTransfermarktId: null,
+  playerPosition: null,
   date: "2026-12-01",
   kind: "free",
   feeText: null,
@@ -69,6 +70,7 @@ describe("GetTransferForEdit and EditTransfer", () => {
     from: { clubSlug: null, name: "Al Hilal" },
     to: { clubSlug: "santos", name: null },
     playerTransfermarktId: 363173,
+    playerPosition: "striker" as const,
     sourceUrl: null,
   };
 

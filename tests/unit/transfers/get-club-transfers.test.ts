@@ -7,6 +7,7 @@ const item = (id: string, from: string | null, to: string | null): TransferListI
   id,
   playerName: id,
   playerTransfermarktId: null,
+  playerPosition: null,
   date: "2026-12-01",
   kind: "free",
   feeText: null,

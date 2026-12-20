@@ -23,7 +23,12 @@ describe("readConfirmationForm", () => {
       date: "2026-12-16",
       kind: "free",
       playerTransfermarktId: null,
+      playerPosition: null,
     });
+  });
+
+  it("reads the picked position", () => {
+    expect(readConfirmationForm(form({ playerPosition: "left_winger" }), clubs).playerPosition).toBe("left_winger");
   });
 
   it("links a typed name to a tracked club, ignoring accents and case", () => {

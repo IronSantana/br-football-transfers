@@ -7,7 +7,7 @@ import { getUseCases } from "@/main/web";
 import { CLUBS, findClub } from "@/modules/clubs/domain/season-clubs";
 import type { ModeratedTransfer } from "@/modules/transfers/application/ports/transfer-moderation";
 import { sourceLabel } from "@/presentation/admin/source-label";
-import { formatDate, kindLabel } from "@/presentation/format";
+import { formatDate, kindLabel, positionLabel } from "@/presentation/format";
 import { hideTransferAction, restoreTransferAction } from "../actions";
 
 export const metadata: Metadata = { title: "Transferências publicadas", robots: { index: false, follow: false } };
@@ -21,7 +21,10 @@ function Row({ transfer: t }: { transfer: ModeratedTransfer }) {
     >
       <time className="w-24 shrink-0 text-zinc-500">{formatDate(t.date)}</time>
       <div className="min-w-48 flex-1">
-        <p className={`font-medium ${t.hidden ? "line-through" : ""}`}>{t.playerName}</p>
+        <p className={`font-medium ${t.hidden ? "line-through" : ""}`}>
+          {t.playerName}
+          {t.playerPosition && <span className="ml-2 text-xs font-normal text-zinc-500">{positionLabel(t.playerPosition)}</span>}
+        </p>
         <p className="text-xs text-zinc-500">
           {t.from.name ?? "?"} → {t.to.name ?? "?"} · {kindLabel(t.kind, t.feeText)}
         </p>

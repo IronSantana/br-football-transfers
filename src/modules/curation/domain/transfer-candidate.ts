@@ -1,3 +1,4 @@
+import { isPlayerPosition, type PlayerPosition } from "@/modules/players/domain/player-position";
 import { CURATED_SOURCE, type TeamRef, type Transfer, type TransferKind } from "@/modules/transfers/domain/transfer";
 import type { MoveDirection } from "./signing-headline";
 
@@ -30,6 +31,8 @@ export interface ConfirmationDetails {
   kind: TransferKind;
   /** The player's Transfermarkt profile id, when the admin knows it. Only used for an outbound link. */
   playerTransfermarktId?: number | null;
+  /** Where the player plays, when the admin knows it. */
+  playerPosition?: PlayerPosition | null;
 }
 
 export class CandidateReviewError extends Error {}
@@ -53,6 +56,8 @@ export function confirmCandidate(
   if (!ISO_DATE.test(d.date) || Number.isNaN(Date.parse(d.date))) throw new CandidateReviewError("Data inválida.");
   const tmId = d.playerTransfermarktId ?? null;
   if (tmId !== null && (!Number.isInteger(tmId) || tmId <= 0)) throw new CandidateReviewError("Link do Transfermarkt inválido.");
+  const position = d.playerPosition ?? null;
+  if (position !== null && !isPlayerPosition(position)) throw new CandidateReviewError("Posição inválida.");
 
   const club: TeamRef = { externalId: null, name: null, logoUrl: null, clubSlug: c.clubSlug };
   const other: TeamRef = { externalId: null, name: otherName, logoUrl: null, clubSlug: d.otherClub.clubSlug };
@@ -66,6 +71,7 @@ export function confirmCandidate(
       playerExternalId: c.id,
       playerName,
       playerTransfermarktId: tmId,
+      playerPosition: position,
       date: d.date,
       kind: d.kind,
       feeText: null,

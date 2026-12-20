@@ -39,9 +39,11 @@ The panel lives at **`/admin`** on the site (for example `https://<your-site>/ad
    - **Confirmar e publicar** publishes the move on the site, with a link to the announcement;
    - **Não é transferência** discards it.
 4. **Cadastrar à mão** publishes a move the detector did not see, such as one announced only on social media.
-5. **Todas as transferências publicadas** (`/admin/transfers`) lists every move of the window, from any source, with a club filter. **Editar** corrects a move's player, clubs, date, kind, Transfermarkt link and announcement link; after that the collector no longer overwrites it (`transfers.edited_at`; a corrected date goes to `edited_date`, because `transfer_date` is part of the key that matches the source's next report). **Remover do site** takes a move off the site and **Restaurar** brings it back. A removed move stays off the site when API-Football reports it again (the collector never touches `transfers.hidden_at`).
+5. **Todas as transferências publicadas** (`/admin/transfers`) lists every move of the window, from any source, with a club filter. **Editar** corrects a move's player, position, clubs, date, kind, Transfermarkt link and announcement link; after that the collector no longer overwrites it (`transfers.edited_at`; a corrected date goes to `edited_date`, because `transfer_date` is part of the key that matches the source's next report). **Remover do site** takes a move off the site and **Restaurar** brings it back. A removed move stays off the site when API-Football reports it again (the collector never touches `transfers.hidden_at`).
 
-The review forms take an optional link to the player's Transfermarkt profile (or just its number). Only the player's id is kept, and the site links to the profile; Transfermarkt is never fetched.
+The review forms take the player's **position** (optional: goleiro, lateral-direito, zagueiro, lateral-esquerdo, volante, meio-campista, meia, ponta-direita, ponta-esquerda or atacante), shown next to the player's name on the site. The positions live in `src/modules/players/domain/player-position.ts`, each in a line of the team (goalkeeper, defender, midfielder, forward) for comparing season stats later; API-Football's transfer list does not give positions, so they are set by hand, and a source's next report never clears one.
+
+The review forms also take an optional link to the player's Transfermarkt profile (or just its number). Only the player's id is kept, and the site links to the profile; Transfermarkt is never fetched.
 
 The session lasts seven days; **Sair** ends it. Changing `ADMIN_GITHUB_LOGIN` signs out the previous account.
 
@@ -110,6 +112,8 @@ src/
 │   │   │   ├── ports/               # ClubRepository
 │   │   │   └── use-cases/           # SyncClubs, GetClubLogo
 │   │   └── infrastructure/          # PgClubRepository
+│   ├── players/
+│   │   └── domain/                  # PlayerPosition and its line of the team
 │   ├── transfers/
 │   │   ├── domain/                  # Transfer entity and rules
 │   │   ├── application/             # TransferRepository port, read use cases

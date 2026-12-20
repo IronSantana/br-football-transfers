@@ -5,6 +5,7 @@ import type {
   TransferRepository,
 } from "@/modules/transfers/application/ports/transfer-repository";
 import type { ModeratedTransfer, TransferModeration } from "@/modules/transfers/application/ports/transfer-moderation";
+import type { PlayerPosition } from "@/modules/players/domain/player-position";
 import type { Division } from "@/modules/clubs/domain/club";
 import type { TransferEdit } from "@/modules/transfers/domain/transfer-edit";
 import { CURATED_SOURCE, type Transfer, type TransferKind } from "@/modules/transfers/domain/transfer";
@@ -13,6 +14,7 @@ interface ListRow {
   id: string;
   player_name: string;
   player_transfermarkt_id: number | null;
+  player_position: PlayerPosition | null;
   transfer_date: string;
   kind: TransferKind;
   fee_text: string | null;
@@ -56,7 +58,7 @@ const LISTED = `
 const VISIBLE = `${LISTED},
   visible AS (SELECT * FROM listed WHERE hidden_at IS NULL)`;
 
-const COLUMNS = `t.id::text, t.player_name, t.player_transfermarkt_id, to_char(t.move_date, 'YYYY-MM-DD') AS transfer_date,
+const COLUMNS = `t.id::text, t.player_name, t.player_transfermarkt_id, t.player_position, to_char(t.move_date, 'YYYY-MM-DD') AS transfer_date,
          t.kind, t.fee_text, t.source_url,
          COALESCE(cf.short_name, t.from_name) AS from_name, COALESCE(cf.logo_url, t.from_logo) AS from_logo, cf.slug AS from_slug,
          COALESCE(ct.short_name, t.to_name) AS to_name, COALESCE(ct.logo_url, t.to_logo) AS to_logo, ct.slug AS to_slug`;
@@ -73,6 +75,7 @@ const toItem = (r: ListRow): TransferListItem => ({
   id: r.id,
   playerName: r.player_name,
   playerTransfermarktId: r.player_transfermarkt_id,
+  playerPosition: r.player_position,
   date: r.transfer_date,
   kind: r.kind,
   feeText: r.fee_text,
@@ -89,20 +92,21 @@ export class PgTransferRepository implements TransferRepository, TransferModerat
     for (const t of transfers) {
       const { rows } = await this.pool.query<{ inserted: boolean }>(
         `INSERT INTO transfers (source, player_ext_id, player_name, player_transfermarkt_id, transfer_date, kind,
-           fee_text, from_ext_id, from_name, from_logo, to_ext_id, to_name, to_logo, from_club_slug, to_club_slug, source_url)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+           fee_text, from_ext_id, from_name, from_logo, to_ext_id, to_name, to_logo, from_club_slug, to_club_slug, source_url, player_position)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
          ON CONFLICT (source, player_ext_id, transfer_date, from_ext_id, to_ext_id) DO UPDATE SET
            player_name = EXCLUDED.player_name, player_transfermarkt_id = EXCLUDED.player_transfermarkt_id, kind = EXCLUDED.kind, fee_text = EXCLUDED.fee_text,
            from_name = EXCLUDED.from_name, from_logo = EXCLUDED.from_logo,
            to_name = EXCLUDED.to_name, to_logo = EXCLUDED.to_logo,
            from_club_slug = EXCLUDED.from_club_slug, to_club_slug = EXCLUDED.to_club_slug, source_url = EXCLUDED.source_url,
+           player_position = COALESCE(EXCLUDED.player_position, transfers.player_position),
            last_seen_at = now()
          WHERE transfers.edited_at IS NULL
          RETURNING (xmax = 0) AS inserted`,
         [
           t.source, t.playerExternalId, t.playerName, t.playerTransfermarktId, t.date, t.kind, t.feeText,
           t.from.externalId, t.from.name, t.from.logoUrl, t.to.externalId, t.to.name, t.to.logoUrl,
-          t.from.clubSlug ?? null, t.to.clubSlug ?? null, t.sourceUrl ?? null,
+          t.from.clubSlug ?? null, t.to.clubSlug ?? null, t.sourceUrl ?? null, t.playerPosition ?? null,
         ],
       );
       if (rows[0]?.inserted) inserted++;
@@ -187,9 +191,9 @@ export class PgTransferRepository implements TransferRepository, TransferModerat
          from_logo = CASE WHEN $5::text IS NULL AND from_name IS NOT DISTINCT FROM $6 THEN from_logo END,
          to_club_slug = $7, to_name = $8,
          to_logo = CASE WHEN $7::text IS NULL AND to_name IS NOT DISTINCT FROM $8 THEN to_logo END,
-         player_transfermarkt_id = $9, source_url = $10, edited_at = now()
+         player_transfermarkt_id = $9, source_url = $10, player_position = $11, edited_at = now()
        WHERE id = $1::bigint`,
-      [id, e.playerName, e.date, e.kind, e.from.clubSlug, e.from.name, e.to.clubSlug, e.to.name, e.playerTransfermarktId, e.sourceUrl],
+      [id, e.playerName, e.date, e.kind, e.from.clubSlug, e.from.name, e.to.clubSlug, e.to.name, e.playerTransfermarktId, e.sourceUrl, e.playerPosition],
     );
     return rowCount === 1;
   }

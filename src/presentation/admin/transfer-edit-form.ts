@@ -1,6 +1,6 @@
 import type { Club } from "@/modules/clubs/domain/club";
 import type { EditedSide, TransferEdit } from "@/modules/transfers/domain/transfer-edit";
-import { field, findPickedOrTypedClub, readKind, readSourceUrl, readTransfermarktId } from "./confirmation-form";
+import { field, findPickedOrTypedClub, readKind, readPosition, readSourceUrl, readTransfermarktId } from "./confirmation-form";
 
 function readSide(form: FormData, prefix: "from" | "to", clubs: Club[]): EditedSide {
   const typedName = field(form, `${prefix}Name`);
@@ -17,6 +17,7 @@ export function readTransferEditForm(form: FormData, clubs: Club[]): TransferEdi
     from: readSide(form, "from", clubs),
     to: readSide(form, "to", clubs),
     playerTransfermarktId: readTransfermarktId(field(form, "transfermarktUrl")),
+    playerPosition: readPosition(field(form, "playerPosition")),
     sourceUrl: readSourceUrl(form),
   };
 }
