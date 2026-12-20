@@ -13,7 +13,7 @@ import { AddManualTransfer } from "@/modules/curation/application/use-cases/add-
 import { ConfirmCandidate } from "@/modules/curation/application/use-cases/confirm-candidate";
 import { ListPendingCandidates } from "@/modules/curation/application/use-cases/list-pending-candidates";
 import { RejectCandidate } from "@/modules/curation/application/use-cases/reject-candidate";
-import { HideTransfer, ListTransfersForReview, RestoreTransfer } from "@/modules/transfers/application/use-cases/moderate-transfers";
+import { EditTransfer, GetTransferForEdit, HideTransfer, ListTransfersForReview, RestoreTransfer } from "@/modules/transfers/application/use-cases/moderate-transfers";
 import { PgCandidateRepository } from "@/modules/curation/infrastructure/pg-candidate-repository";
 import { requireEnv } from "./env";
 
@@ -37,6 +37,8 @@ function build() {
     listTransfersForReview: new ListTransfersForReview(transfers, TRANSFER_WINDOW_START),
     hideTransfer: new HideTransfer(transfers),
     restoreTransfer: new RestoreTransfer(transfers),
+    getTransferForEdit: new GetTransferForEdit(transfers),
+    editTransfer: new EditTransfer(transfers),
   };
 }
 

@@ -37,6 +37,12 @@ function Row({ transfer: t }: { transfer: ModeratedTransfer }) {
           </>
         )}
       </span>
+      <Link
+        href={`/admin/transfers/${t.id}`}
+        className="rounded-md border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+      >
+        Editar
+      </Link>
       <form action={t.hidden ? restoreTransferAction : hideTransferAction}>
         <input type="hidden" name="transferId" value={t.id} />
         {t.hidden ? (
