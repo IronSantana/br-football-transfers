@@ -10,6 +10,7 @@ import type {
   TransferRepository,
 } from "@/modules/transfers/application/ports/transfer-repository";
 import type { Transfer } from "@/modules/transfers/domain/transfer";
+import type { TransferEdit } from "@/modules/transfers/domain/transfer-edit";
 import type { ModeratedTransfer, TransferModeration } from "@/modules/transfers/application/ports/transfer-moderation";
 import type { CandidateRepository, NewCandidate } from "@/modules/curation/application/ports/candidate-repository";
 import type { NewsFeed, NewsItem } from "@/modules/curation/application/ports/news-feed";
@@ -171,6 +172,16 @@ export class FakeNewsFeed implements NewsFeed {
 
 export class InMemoryTransferModeration implements TransferModeration {
   items: ModeratedTransfer[] = [];
+  edits = new Map<string, TransferEdit>();
+
+  async findById(id: string) {
+    return this.items.find((t) => t.id === id) ?? null;
+  }
+  async update(id: string, edit: TransferEdit) {
+    if (!this.items.some((t) => t.id === id)) return false;
+    this.edits.set(id, edit);
+    return true;
+  }
 
   async listForReview({ since, clubSlug }: { since: string; clubSlug?: string }) {
     return this.items.filter(

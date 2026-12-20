@@ -6,6 +6,7 @@ import type {
 } from "@/modules/transfers/application/ports/transfer-repository";
 import type { ModeratedTransfer, TransferModeration } from "@/modules/transfers/application/ports/transfer-moderation";
 import type { Division } from "@/modules/clubs/domain/club";
+import type { TransferEdit } from "@/modules/transfers/domain/transfer-edit";
 import { CURATED_SOURCE, type Transfer, type TransferKind } from "@/modules/transfers/domain/transfer";
 
 interface ListRow {
@@ -29,14 +30,16 @@ interface ModeratedRow extends ListRow {
   hidden: boolean;
 }
 
-// Each side is matched to a tracked club by its slug (curated moves) or through
-// its id at the same source. A move confirmed by hand hides the same move
+// Each side is matched to a tracked club by its slug (curated or edited moves)
+// or through its id at the same source. A move confirmed by hand hides the same move
 // reported by another source, so it is not listed twice; it does so even
 // when the admin hid it. `listed` is what the admin reviews; `visible`
 // leaves out the moves the admin hid.
 const LISTED = `
   WITH resolved AS (
-    SELECT t.*, COALESCE(t.from_club_slug, ef.club_slug) AS from_slug, COALESCE(t.to_club_slug, et.club_slug) AS to_slug
+    SELECT t.*, COALESCE(t.edited_date, t.transfer_date) AS move_date,
+           CASE WHEN t.edited_at IS NOT NULL THEN t.from_club_slug ELSE COALESCE(t.from_club_slug, ef.club_slug) END AS from_slug,
+           CASE WHEN t.edited_at IS NOT NULL THEN t.to_club_slug ELSE COALESCE(t.to_club_slug, et.club_slug) END AS to_slug
     FROM transfers t
     LEFT JOIN club_external_ids ef ON ef.source = t.source AND ef.external_id = t.from_ext_id
     LEFT JOIN club_external_ids et ON et.source = t.source AND et.external_id = t.to_ext_id
@@ -53,7 +56,7 @@ const LISTED = `
 const VISIBLE = `${LISTED},
   visible AS (SELECT * FROM listed WHERE hidden_at IS NULL)`;
 
-const COLUMNS = `t.id::text, t.player_name, t.player_transfermarkt_id, to_char(t.transfer_date, 'YYYY-MM-DD') AS transfer_date,
+const COLUMNS = `t.id::text, t.player_name, t.player_transfermarkt_id, to_char(t.move_date, 'YYYY-MM-DD') AS transfer_date,
          t.kind, t.fee_text, t.source_url,
          COALESCE(cf.short_name, t.from_name) AS from_name, COALESCE(cf.logo_url, t.from_logo) AS from_logo, cf.slug AS from_slug,
          COALESCE(ct.short_name, t.to_name) AS to_name, COALESCE(ct.logo_url, t.to_logo) AS to_logo, ct.slug AS to_slug`;
@@ -94,6 +97,7 @@ export class PgTransferRepository implements TransferRepository, TransferModerat
            to_name = EXCLUDED.to_name, to_logo = EXCLUDED.to_logo,
            from_club_slug = EXCLUDED.from_club_slug, to_club_slug = EXCLUDED.to_club_slug, source_url = EXCLUDED.source_url,
            last_seen_at = now()
+         WHERE transfers.edited_at IS NULL
          RETURNING (xmax = 0) AS inserted`,
         [
           t.source, t.playerExternalId, t.playerName, t.playerTransfermarktId, t.date, t.kind, t.feeText,
@@ -111,8 +115,8 @@ export class PgTransferRepository implements TransferRepository, TransferModerat
       `${SELECT_LIST}
        WHERE (ct.slug IS NOT NULL OR cf.slug IS NOT NULL)
          AND ($2::char IS NULL OR ct.division = $2 OR cf.division = $2)
-         AND t.transfer_date >= $3::date
-       ORDER BY t.transfer_date DESC, t.first_seen_at DESC, t.id DESC
+         AND t.move_date >= $3::date
+       ORDER BY t.move_date DESC, t.first_seen_at DESC, t.id DESC
        LIMIT $1`,
       [limit, division ?? null, since],
     );
@@ -122,8 +126,8 @@ export class PgTransferRepository implements TransferRepository, TransferModerat
   async findByClub(slug: string, since: string): Promise<TransferListItem[]> {
     const { rows } = await this.pool.query<ListRow>(
       `${SELECT_LIST}
-       WHERE (ct.slug = $1 OR cf.slug = $1) AND t.transfer_date >= $2::date
-       ORDER BY t.transfer_date DESC, t.first_seen_at DESC, t.id DESC`,
+       WHERE (ct.slug = $1 OR cf.slug = $1) AND t.move_date >= $2::date
+       ORDER BY t.move_date DESC, t.first_seen_at DESC, t.id DESC`,
       [slug, since],
     );
     return rows.map(toItem);
@@ -136,7 +140,7 @@ export class PgTransferRepository implements TransferRepository, TransferModerat
               count(*) FILTER (WHERE t.to_slug = c.slug)::int AS arrivals,
               count(*) FILTER (WHERE t.from_slug = c.slug)::int AS departures
        FROM clubs c
-       LEFT JOIN visible t ON (t.to_slug = c.slug OR t.from_slug = c.slug) AND t.transfer_date >= $2::date
+       LEFT JOIN visible t ON (t.to_slug = c.slug OR t.from_slug = c.slug) AND t.move_date >= $2::date
        WHERE c.division = $1
        GROUP BY c.slug, c.logo_url`,
       [division, since],
@@ -152,11 +156,42 @@ export class PgTransferRepository implements TransferRepository, TransferModerat
        ${JOIN_CLUBS}
        WHERE (ct.slug IS NOT NULL OR cf.slug IS NOT NULL)
          AND ($2::text IS NULL OR ct.slug = $2 OR cf.slug = $2)
-         AND t.transfer_date >= $1::date
-       ORDER BY t.transfer_date DESC, t.first_seen_at DESC, t.id DESC`,
+         AND t.move_date >= $1::date
+       ORDER BY t.move_date DESC, t.first_seen_at DESC, t.id DESC`,
       [since, clubSlug ?? null],
     );
     return rows.map((r) => ({ ...toItem(r), source: r.source, hidden: r.hidden }));
+  }
+
+  async findById(id: string): Promise<ModeratedTransfer | null> {
+    if (!/^\d+$/.test(id)) return null;
+    const { rows } = await this.pool.query<ModeratedRow>(
+      `${LISTED}
+       SELECT ${COLUMNS}, t.source, t.hidden_at IS NOT NULL AS hidden
+       FROM listed t
+       ${JOIN_CLUBS}
+       WHERE t.id = $1::bigint`,
+      [id],
+    );
+    return rows[0] ? { ...toItem(rows[0]), source: rows[0].source, hidden: rows[0].hidden } : null;
+  }
+
+  async update(id: string, e: TransferEdit): Promise<boolean> {
+    if (!/^\d+$/.test(id)) return false;
+    // A side's logo is kept only while it still names the same outside club.
+    const { rowCount } = await this.pool.query(
+      `UPDATE transfers SET
+         player_name = $2, edited_date = $3::date, kind = $4,
+         fee_text = CASE WHEN $4 = 'fee' THEN fee_text END,
+         from_club_slug = $5, from_name = $6,
+         from_logo = CASE WHEN $5::text IS NULL AND from_name IS NOT DISTINCT FROM $6 THEN from_logo END,
+         to_club_slug = $7, to_name = $8,
+         to_logo = CASE WHEN $7::text IS NULL AND to_name IS NOT DISTINCT FROM $8 THEN to_logo END,
+         player_transfermarkt_id = $9, source_url = $10, edited_at = now()
+       WHERE id = $1::bigint`,
+      [id, e.playerName, e.date, e.kind, e.from.clubSlug, e.from.name, e.to.clubSlug, e.to.name, e.playerTransfermarktId, e.sourceUrl],
+    );
+    return rowCount === 1;
   }
 
   async setHidden(id: string, hidden: boolean): Promise<boolean> {
