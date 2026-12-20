@@ -10,6 +10,7 @@ const item = (id: string, date: string): TransferListItem => ({
   id,
   playerName: id,
   playerTransfermarktId: null,
+  playerPosition: null,
   date,
   kind: "free",
   feeText: null,

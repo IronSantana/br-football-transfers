@@ -77,6 +77,23 @@ describe.skipIf(!url)("PostgreSQL repositories", () => {
     expect((await transfers.findByClub("santos", "2026-01-01"))[0].playerTransfermarktId).toBe(363173);
   });
 
+  it("keeps a player's position, even when the next report does not say it", async () => {
+    const move = transfer({ from: { externalId: 10, name: "Santos", logoUrl: null } });
+    await transfers.upsertMany([move]);
+    expect((await transfers.findByClub("santos", "2026-01-01"))[0].playerPosition).toBeNull();
+
+    await transfers.upsertMany([{ ...move, playerPosition: "striker" }]);
+    expect((await transfers.findByClub("santos", "2026-01-01"))[0].playerPosition).toBe("striker");
+
+    await transfers.upsertMany([move]);
+    expect((await transfers.findByClub("santos", "2026-01-01"))[0].playerPosition).toBe("striker");
+  });
+
+  it("refuses a position the site does not know", async () => {
+    const move = transfer({ from: { externalId: 10, name: "Santos", logoUrl: null }, playerPosition: "libero" as never });
+    await expect(transfers.upsertMany([move])).rejects.toThrow(/player_position/);
+  });
+
   it("resolves tracked clubs in the read model", async () => {
     await transfers.upsertMany([
       transfer({ playerExternalId: 1, date: "2026-12-02", from: { externalId: 20, name: "Vasco DA Gama", logoUrl: null }, to: { externalId: 10, name: "Santos", logoUrl: null } }),
@@ -183,7 +200,7 @@ describe.skipIf(!url)("PostgreSQL repositories", () => {
       from: { clubSlug: null, name: "Al Hilal" },
       to: { clubSlug: "remo", name: null },
       playerTransfermarktId: 363173,
-      playerPosition: null,
+      playerPosition: "left_back",
       sourceUrl: "https://example.com/rafael",
     });
     expect(saved).toBe(true);
@@ -195,6 +212,7 @@ describe.skipIf(!url)("PostgreSQL repositories", () => {
       kind: "loan",
       feeText: null,
       playerTransfermarktId: 363173,
+      playerPosition: "left_back",
       sourceUrl: "https://example.com/rafael",
       from: { name: "Al Hilal", logoUrl: null, clubSlug: null },
       to: { clubSlug: "remo" },

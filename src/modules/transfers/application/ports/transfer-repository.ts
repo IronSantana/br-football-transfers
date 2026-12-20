@@ -1,3 +1,4 @@
+import type { PlayerPosition } from "@/modules/players/domain/player-position";
 import type { Division } from "@/modules/clubs/domain/club";
 import type { Transfer, TransferKind } from "@/modules/transfers/domain/transfer";
 
@@ -14,6 +15,7 @@ export interface TransferListItem {
   id: string;
   playerName: string;
   playerTransfermarktId: number | null;
+  playerPosition: PlayerPosition | null;
   date: string;
   kind: TransferKind;
   feeText: string | null;
