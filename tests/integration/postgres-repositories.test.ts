@@ -171,6 +171,40 @@ describe.skipIf(!url)("PostgreSQL repositories", () => {
     expect(await transfers.findByClub("santos", "2026-01-01")).toEqual([]);
   });
 
+  it("saves an edit that the source's next report does not overwrite", async () => {
+    const move = transfer({ playerName: "Rafa", kind: "fee", feeText: "€ 1M", from: { externalId: 20, name: "Vasco", logoUrl: "v.png" }, to: { externalId: 10, name: "Santos", logoUrl: null } });
+    await transfers.upsertMany([move]);
+    const [listed] = await transfers.listForReview({ since: "2026-01-01" });
+
+    const saved = await transfers.update(listed.id, {
+      playerName: "Rafael Silva",
+      date: "2026-12-02",
+      kind: "loan",
+      from: { clubSlug: null, name: "Al Hilal" },
+      to: { clubSlug: "remo", name: null },
+      playerTransfermarktId: 363173,
+      sourceUrl: "https://example.com/rafael",
+    });
+    expect(saved).toBe(true);
+    expect(await transfers.upsertMany([move])).toBe(0);
+
+    expect(await transfers.findById(listed.id)).toMatchObject({
+      playerName: "Rafael Silva",
+      date: "2026-12-02",
+      kind: "loan",
+      feeText: null,
+      playerTransfermarktId: 363173,
+      sourceUrl: "https://example.com/rafael",
+      from: { name: "Al Hilal", logoUrl: null, clubSlug: null },
+      to: { clubSlug: "remo" },
+    });
+    expect(await transfers.findByClub("vasco", "2026-01-01")).toEqual([]);
+    expect(await transfers.findByClub("santos", "2026-01-01")).toEqual([]);
+    expect((await transfers.findByClub("remo", "2026-01-01")).map((t) => t.playerName)).toEqual(["Rafael Silva"]);
+    expect(await transfers.update("999999", { ...(await transfers.findById(listed.id))!, from: { clubSlug: null, name: "X" }, to: { clubSlug: "remo", name: null }, sourceUrl: null })).toBe(false);
+    expect(await transfers.findById("999999")).toBeNull();
+  });
+
   it("leaves out moves dated before `since`", async () => {
     await transfers.upsertMany([
       transfer({ playerExternalId: 1, date: "2026-09-10", from: { externalId: 10, name: "Santos", logoUrl: null } }),

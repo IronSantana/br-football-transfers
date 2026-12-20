@@ -1,13 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireAdmin } from "@/main/admin";
 import { getUseCases } from "@/main/web";
 import { CLUBS } from "@/modules/clubs/domain/season-clubs";
 import { CandidateReviewError } from "@/modules/curation/domain/transfer-candidate";
+import { TransferEditError } from "@/modules/transfers/domain/transfer-edit";
 import { TransferNotFoundError } from "@/modules/transfers/application/use-cases/moderate-transfers";
 import type { ActionState } from "@/presentation/admin/action-state";
 import { readConfirmationForm, readSourceUrl } from "@/presentation/admin/confirmation-form";
+import { readTransferEditForm } from "@/presentation/admin/transfer-edit-form";
 
 async function run(task: () => Promise<void>): Promise<ActionState> {
   await requireAdmin();
@@ -63,4 +66,18 @@ export async function hideTransferAction(form: FormData): Promise<void> {
 
 export async function restoreTransferAction(form: FormData): Promise<void> {
   await setVisibility(form, false);
+}
+
+export async function editTransferAction(_: ActionState, form: FormData): Promise<ActionState> {
+  await requireAdmin();
+  try {
+    await getUseCases().editTransfer.execute(String(form.get("transferId") ?? ""), readTransferEditForm(form, CLUBS));
+  } catch (err) {
+    if (err instanceof TransferEditError) return { error: err.message };
+    if (err instanceof TransferNotFoundError) return { error: "Esta transferência não existe mais." };
+    console.error(err);
+    return { error: "Não foi possível salvar. Tente de novo." };
+  }
+  revalidatePath("/admin/transfers");
+  redirect("/admin/transfers");
 }

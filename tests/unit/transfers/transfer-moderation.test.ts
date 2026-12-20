@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { ModeratedTransfer } from "@/modules/transfers/application/ports/transfer-moderation";
+import { TransferEditError } from "@/modules/transfers/domain/transfer-edit";
 import {
+  EditTransfer,
+  GetTransferForEdit,
   HideTransfer,
   ListTransfersForReview,
   RestoreTransfer,
@@ -55,5 +58,36 @@ describe("HideTransfer and RestoreTransfer", () => {
     const repo = new InMemoryTransferModeration();
     await expect(new HideTransfer(repo).execute("nope")).rejects.toBeInstanceOf(TransferNotFoundError);
     await expect(new RestoreTransfer(repo).execute("nope")).rejects.toBeInstanceOf(TransferNotFoundError);
+  });
+});
+
+describe("GetTransferForEdit and EditTransfer", () => {
+  const changes = {
+    playerName: "Rafael Silva",
+    date: "2026-12-11",
+    kind: "loan" as const,
+    from: { clubSlug: null, name: "Al Hilal" },
+    to: { clubSlug: "santos", name: null },
+    playerTransfermarktId: 363173,
+    sourceUrl: null,
+  };
+
+  it("finds a move and saves the checked changes", async () => {
+    const repo = new InMemoryTransferModeration();
+    repo.items = [moved("a")];
+
+    expect((await new GetTransferForEdit(repo).execute("a")).id).toBe("a");
+    await new EditTransfer(repo).execute("a", { ...changes, playerName: "  Rafael Silva " });
+
+    expect(repo.edits.get("a")).toEqual(changes);
+  });
+
+  it("refuses invalid changes and unknown moves", async () => {
+    const repo = new InMemoryTransferModeration();
+    repo.items = [moved("a")];
+
+    await expect(new EditTransfer(repo).execute("a", { ...changes, playerName: "" })).rejects.toBeInstanceOf(TransferEditError);
+    await expect(new EditTransfer(repo).execute("nope", changes)).rejects.toBeInstanceOf(TransferNotFoundError);
+    await expect(new GetTransferForEdit(repo).execute("nope")).rejects.toBeInstanceOf(TransferNotFoundError);
   });
 });
