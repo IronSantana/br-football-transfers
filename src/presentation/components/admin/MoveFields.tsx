@@ -1,4 +1,6 @@
+import type { PlayerPosition } from "@/modules/players/domain/player-position";
 import { KIND_OPTIONS } from "../../admin/confirmation-form";
+import { POSITION_OPTIONS } from "../../format";
 import type { ClubOption } from "../../admin/action-state";
 
 const input =
@@ -14,6 +16,22 @@ export function Field({ label, children }: { label: string; children: React.Reac
 }
 
 export { input as inputClass };
+
+/** Picks the player's position; left empty when it is not known. */
+export function PositionField({ position }: { position?: PlayerPosition | null }) {
+  return (
+    <Field label="Posição (opcional)">
+      <select name="playerPosition" defaultValue={position ?? ""} className={input}>
+        <option value="">— não informada —</option>
+        {POSITION_OPTIONS.map((p) => (
+          <option key={p.value} value={p.value}>
+            {p.label}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
 
 /** The fields that describe a move, shared by the review and the manual entry forms. */
 export function MoveFields({
@@ -34,6 +52,7 @@ export function MoveFields({
       <Field label="Jogador">
         <input name="playerName" required defaultValue={playerName ?? ""} className={input} />
       </Field>
+      <PositionField />
       <Field label="Tipo de movimento">
         <select name="direction" defaultValue={direction ?? "arrival"} className={input}>
           <option value="arrival">Chegada ao clube</option>

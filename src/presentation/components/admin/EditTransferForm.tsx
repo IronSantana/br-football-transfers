@@ -6,7 +6,7 @@ import type { TransferSide } from "@/modules/transfers/application/ports/transfe
 import type { ClubOption, FormAction } from "../../admin/action-state";
 import { KIND_OPTIONS } from "../../admin/confirmation-form";
 import { playerProfileUrl } from "../../format";
-import { Field, inputClass } from "./MoveFields";
+import { Field, PositionField, inputClass } from "./MoveFields";
 import { useAdminForm } from "./use-admin-form";
 
 function SideFields({ prefix, label, side, clubs }: { prefix: "from" | "to"; label: string; side: TransferSide; clubs: ClubOption[] }) {
@@ -44,11 +44,10 @@ export function EditTransferForm({ transfer: t, clubs, action }: { transfer: Mod
       <Field label="Jogador">
         <input name="playerName" required defaultValue={t.playerName} className={inputClass} />
       </Field>
+      <PositionField position={t.playerPosition} />
       <Field label="Data">
         <input type="date" name="date" required defaultValue={t.date} className={inputClass} />
       </Field>
-      <SideFields prefix="from" label="Clube de origem" side={t.from} clubs={clubs} />
-      <SideFields prefix="to" label="Clube de destino" side={t.to} clubs={clubs} />
       <Field label="Modalidade">
         <select name="kind" defaultValue={t.kind} className={inputClass}>
           {KIND_OPTIONS.map((k) => (
@@ -58,6 +57,8 @@ export function EditTransferForm({ transfer: t, clubs, action }: { transfer: Mod
           ))}
         </select>
       </Field>
+      <SideFields prefix="from" label="Clube de origem" side={t.from} clubs={clubs} />
+      <SideFields prefix="to" label="Clube de destino" side={t.to} clubs={clubs} />
       <Field label="Jogador no Transfermarkt (opcional)">
         <input
           name="transfermarktUrl"
