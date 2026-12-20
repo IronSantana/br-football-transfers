@@ -65,6 +65,7 @@ export function readConfirmationForm(form: FormData, clubs: Club[]): Confirmatio
     date: field(form, "date"),
     kind: readKind(field(form, "kind")),
     playerTransfermarktId: readTransfermarktId(field(form, "transfermarktUrl")),
+    playerPosition: readPosition(field(form, "playerPosition")),
   };
 }
 

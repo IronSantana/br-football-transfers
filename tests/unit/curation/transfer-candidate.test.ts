@@ -48,6 +48,17 @@ describe("confirmCandidate", () => {
     expect(confirmCandidate(candidate(), { ...details, playerTransfermarktId: 363173 }).transfer.playerTransfermarktId).toBe(363173);
   });
 
+  it("keeps the player's position when the admin gives one", () => {
+    expect(confirmCandidate(candidate(), details).transfer.playerPosition).toBeNull();
+    expect(confirmCandidate(candidate(), { ...details, playerPosition: "centre_back" }).transfer.playerPosition).toBe("centre_back");
+  });
+
+  it("refuses an unknown position", () => {
+    expect(() => confirmCandidate(candidate(), { ...details, playerPosition: "libero" as never })).toThrow(
+      new CandidateReviewError("Posição inválida."),
+    );
+  });
+
   it("turns a departure into a curated move from the club, even when the guess was wrong", () => {
     const { transfer } = confirmCandidate(candidate(), {
       ...details,
