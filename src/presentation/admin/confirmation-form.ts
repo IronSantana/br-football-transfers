@@ -13,7 +13,17 @@ export const KIND_OPTIONS: Array<{ value: TransferKind; label: string }> = [
 
 const KINDS = new Set(KIND_OPTIONS.map((k) => k.value));
 const comparable = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase();
-const field = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
+export const field = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
+
+/** A known kind of move, or "unknown". */
+export const readKind = (raw: string): TransferKind => (KINDS.has(raw as TransferKind) ? (raw as TransferKind) : "unknown");
+
+/** A club picked from the list, or a typed name, linked to a tracked club when it names one. */
+export function findPickedOrTypedClub(clubs: Club[], pickedSlug: string, typedName: string): Club | undefined {
+  const picked = clubs.find((c) => c.slug === pickedSlug);
+  if (picked) return picked;
+  return typedName ? clubs.find((c) => [c.name, c.shortName].some((n) => comparable(n) === comparable(typedName))) : undefined;
+}
 
 /**
  * The profile id in a Transfermarkt player link, e.g. ".../profil/spieler/363173" → 363173.
@@ -39,21 +49,17 @@ export function readTransfermarktId(raw: string): number | null {
  * a typed name that matches a tracked club is linked to it.
  */
 export function readConfirmationForm(form: FormData, clubs: Club[]): ConfirmationDetails {
-  const pickedSlug = field(form, "otherClubSlug");
   const typedName = field(form, "otherClubName");
-  const picked = clubs.find((c) => c.slug === pickedSlug);
-  const typed = typedName ? clubs.find((c) => [c.name, c.shortName].some((n) => comparable(n) === comparable(typedName))) : undefined;
-  const club = picked ?? typed;
+  const club = findPickedOrTypedClub(clubs, field(form, "otherClubSlug"), typedName);
 
   const direction: MoveDirection = field(form, "direction") === "departure" ? "departure" : "arrival";
-  const kind = field(form, "kind") as TransferKind;
 
   return {
     playerName: field(form, "playerName"),
     direction,
     otherClub: club ? { name: club.shortName, clubSlug: club.slug } : { name: typedName, clubSlug: null },
     date: field(form, "date"),
-    kind: KINDS.has(kind) ? kind : "unknown",
+    kind: readKind(field(form, "kind")),
     playerTransfermarktId: readTransfermarktId(field(form, "transfermarktUrl")),
   };
 }
