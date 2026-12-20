@@ -1,6 +1,7 @@
 import type { Club } from "@/modules/clubs/domain/club";
 import type { MoveDirection } from "@/modules/curation/domain/signing-headline";
 import type { ConfirmationDetails } from "@/modules/curation/domain/transfer-candidate";
+import { isPlayerPosition, type PlayerPosition } from "@/modules/players/domain/player-position";
 import type { TransferKind } from "@/modules/transfers/domain/transfer";
 
 export const KIND_OPTIONS: Array<{ value: TransferKind; label: string }> = [
@@ -17,6 +18,9 @@ export const field = (form: FormData, name: string) => String(form.get(name) ?? 
 
 /** A known kind of move, or "unknown". */
 export const readKind = (raw: string): TransferKind => (KINDS.has(raw as TransferKind) ? (raw as TransferKind) : "unknown");
+
+/** A known position, or null when none was picked. */
+export const readPosition = (raw: string): PlayerPosition | null => (isPlayerPosition(raw) ? raw : null);
 
 /** A club picked from the list, or a typed name, linked to a tracked club when it names one. */
 export function findPickedOrTypedClub(clubs: Club[], pickedSlug: string, typedName: string): Club | undefined {

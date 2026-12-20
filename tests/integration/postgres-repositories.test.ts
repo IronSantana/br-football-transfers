@@ -183,6 +183,7 @@ describe.skipIf(!url)("PostgreSQL repositories", () => {
       from: { clubSlug: null, name: "Al Hilal" },
       to: { clubSlug: "remo", name: null },
       playerTransfermarktId: 363173,
+      playerPosition: null,
       sourceUrl: "https://example.com/rafael",
     });
     expect(saved).toBe(true);

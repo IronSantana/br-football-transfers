@@ -1,3 +1,5 @@
+import type { PlayerPosition } from "@/modules/players/domain/player-position";
+
 /** Source id of moves confirmed by hand in the admin panel. */
 export const CURATED_SOURCE = "curation";
 
@@ -22,6 +24,8 @@ export interface Transfer {
   playerName: string;
   /** Transfermarkt profile id, when known. */
   playerTransfermarktId: number | null;
+  /** Where the player plays, when known. Data sources that do not say leave it out. */
+  playerPosition?: PlayerPosition | null;
   /** ISO date, YYYY-MM-DD. */
   date: string;
   kind: TransferKind;

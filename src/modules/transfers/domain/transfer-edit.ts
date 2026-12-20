@@ -1,3 +1,4 @@
+import { isPlayerPosition, type PlayerPosition } from "@/modules/players/domain/player-position";
 import type { TransferKind } from "./transfer";
 
 /** A side of an edited move: a tracked club by slug, or any other club by name. */
@@ -16,6 +17,7 @@ export interface TransferEdit {
   to: EditedSide;
   /** Only used for an outbound link. */
   playerTransfermarktId: number | null;
+  playerPosition: PlayerPosition | null;
   sourceUrl: string | null;
 }
 
@@ -46,5 +48,6 @@ export function checkTransferEdit(e: TransferEdit): TransferEdit {
   if (from.clubSlug && from.clubSlug === to.clubSlug) throw new TransferEditError("Os dois clubes não podem ser o mesmo.");
   const tmId = e.playerTransfermarktId;
   if (tmId !== null && (!Number.isInteger(tmId) || tmId <= 0)) throw new TransferEditError("Link do Transfermarkt inválido.");
+  if (e.playerPosition !== null && !isPlayerPosition(e.playerPosition)) throw new TransferEditError("Posição inválida.");
   return { ...e, playerName, from, to };
 }

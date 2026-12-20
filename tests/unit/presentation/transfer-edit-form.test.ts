@@ -23,6 +23,7 @@ describe("readTransferEditForm", () => {
           toClubSlug: "santos",
           toName: "",
           transfermarktUrl: "https://www.transfermarkt.com.br/cesar/profil/spieler/363173",
+          playerPosition: "centre_back",
           sourceUrl: "https://santosfc.com.br/x",
         }),
         clubs,
@@ -34,12 +35,17 @@ describe("readTransferEditForm", () => {
       from: { clubSlug: null, name: "Al Hilal" },
       to: { clubSlug: "santos", name: null },
       playerTransfermarktId: 363173,
+      playerPosition: "centre_back",
       sourceUrl: "https://santosfc.com.br/x",
     });
   });
 
-  it("links a typed name to a tracked club and ignores unknown slugs and kinds", () => {
-    const e = readTransferEditForm(form({ fromName: "criciuma", toClubSlug: "nope", toName: "Nacional-PB", kind: "x" }), clubs);
+  it("links a typed name to a tracked club and ignores unknown slugs, kinds and positions", () => {
+    const e = readTransferEditForm(
+      form({ fromName: "criciuma", toClubSlug: "nope", toName: "Nacional-PB", kind: "x", playerPosition: "libero" }),
+      clubs,
+    );
+    expect(e.playerPosition).toBeNull();
     expect(e.from).toEqual({ clubSlug: "criciuma", name: null });
     expect(e.to).toEqual({ clubSlug: null, name: "Nacional-PB" });
     expect(e.kind).toBe("unknown");
